@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>الشفافية والتقارير | سند</title><meta name="description" content="مبادئ الشفافية وحماية خصوصية المستفيدين في مبادرة سند."><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/style.css"></head><body><i id="pg"></i><a class="skip" href="#main">تجاوز إلى المحتوى</a>
+<nav><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span class="grad">سند</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-links">القائمة ☰</button>
+<div class="links" id="site-links">
+<a href="index.html">الرئيسية</a><a href="index.html#about">من نحن</a>
+<a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="reports.html">الشفافية والتقارير</a>
+</div></div></nav><main id="main" class="wrap">
+<div class="page-hero"><div class="eyebrow">الشفافية والتقارير</div><h1>الثقة أساس <span class="grad">عملنا</span></h1><p>نلتزم بتوثيق التبرعات والمصروفات، وعدم نشر أي أرقام إلا بعد التحقق منها.</p></div>
+<div class="empty-state"><div style="font-size:2.2rem">📊</div><h2 style="margin:8px 0">التقارير ستُنشر بعد بدء العمليات المالية</h2><p>المبادرة في مرحلة التأسيس، ولم تُنفّذ حالات مساعدة أو تُعتمد تقارير مالية منشورة حتى الآن. لن نعرض أرقاماً تقديرية أو إنجازات غير منفذة.</p></div>
+<h2 style="margin-top:36px">ما الذي سنوضحه في التقارير؟</h2>
+<div class="grid"><div class="card"><h3>التبرعات المؤكدة</h3><p>إجمالي المبالغ التي تم التحقق من وصولها فعلياً.</p></div><div class="card"><h3>المصروفات</h3><p>المبالغ التي تم صرفها فعلياً لمساعدة الطلاب.</p></div><div class="card"><h3>المتبقي</h3><p>الرصيد المتبقي بعد احتساب التبرعات المؤكدة والمصروفات.</p></div><div class="card"><h3>الحالات المنجزة</h3><p>عدد الحالات التي تمت مساعدتها، دون كشف هوية أي طالب.</p></div></div>
+<div class="notice" style="margin-top:24px">لن ننشر أسماء الطلاب أو أرقامهم الجامعية أو إشعارات التعثر أو أي مستندات تكشف هوياتهم. كما لن ننشر إيصالاً يحتوي على بيانات شخصية أو مالية غير مخصصة للنشر.</div>
+</main><footer><img src="assets/sanad-mark.png" alt="شعار سند"><b>سند</b>
+<span>معًا... ليكمل كل طالب طريقه</span><br><span>مبادرة طلابية · جامعة العلوم والتقانة</span>
+<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب المساعدة</a><a href="reports.html">التقارير</a></div>
+</footer>
+<script>
+const toggle=document.querySelector('.menu-toggle'),links=document.querySelector('.links');
+if(toggle&&links){toggle.addEventListener('click',()=>{const open=links.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});}
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;
+document.querySelectorAll('.rv').forEach(x=>{if(io)io.observe(x);else x.classList.add('in')});
+const pg=document.getElementById('pg');let ticking=false;
+addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimationFrame(()=>{pg.style.transform='scaleX('+(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+')';ticking=false})},{passive:true});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
+</script></body></html>

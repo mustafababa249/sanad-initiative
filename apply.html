@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>طلب مساعدة | سند</title><meta name="description" content="آلية طلب المساعدة من مبادرة سند لطلاب جامعة العلوم والتقانة."><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/style.css"></head><body><i id="pg"></i><a class="skip" href="#main">تجاوز إلى المحتوى</a>
+<nav><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span class="grad">سند</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-links">القائمة ☰</button>
+<div class="links" id="site-links">
+<a href="index.html">الرئيسية</a><a href="index.html#about">من نحن</a>
+<a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="reports.html">الشفافية والتقارير</a>
+</div></div></nav><main id="main" class="wrap">
+<div class="page-hero"><div class="eyebrow">طلب مساعدة</div><h1>نراجع طلبك <span class="grad">بخصوصية واهتمام</span></h1><p>خدمة طلب المساعدة متاحة حالياً لطلاب جامعة العلوم والتقانة الذين يواجهون صعوبة في سداد الرسوم الدراسية.</p></div>
+<div class="notice">نموذج التقديم الإلكتروني لم يُربط بعد بنظام استقبال آمن. لن نطلب منك إرسال بياناتك أو مستنداتك عبر صفحة غير مؤمّنة. سيتم تفعيل التقديم بعد تجهيز قناة خاصة لاستقبال الطلبات.</div>
+<h2 style="margin-top:34px">كيف تتم مراجعة الطلب؟</h2>
+<div class="steps"><div class="step"><b>1. تقديم البيانات الأولية</b><p>يملأ الطالب نموذج الطلب بالبيانات الأساسية، دون إرفاق مستندات التعثر في هذه المرحلة.</p></div>
+<div class="step"><b>2. المراجعة الأولية</b><p>يراجع القادة الثلاثة الطلب والبيانات المقدمة.</p></div>
+<div class="step"><b>3. التحقق من التعثر</b><p>إذا اجتاز الطلب المراجعة الأولية، نتواصل مع الطالب شخصياً عبر واتساب لطلب إشعار التعثر.</p></div>
+<div class="step"><b>4. القرار النهائي</b><p>لا تُعتمد المساعدة إلا بعد التحقق وموافقة القادة الثلاثة. وفي حال الرفض، نبلغ الطالب بالسبب عبر واتساب.</p></div></div>
+<div class="info-panel"><h3>خصوصيتك مهمة</h3><p>لن تُنشر أسماء الطلاب أو إشعارات التعثر أو المستندات الشخصية. الاطلاع على الطلبات والمستندات محصور حالياً في القادة الثلاثة، وأي تقرير عام سيخفي هوية المستفيدين.</p></div>
+</main><footer><img src="assets/sanad-mark.png" alt="شعار سند"><b>سند</b>
+<span>معًا... ليكمل كل طالب طريقه</span><br><span>مبادرة طلابية · جامعة العلوم والتقانة</span>
+<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب المساعدة</a><a href="reports.html">التقارير</a></div>
+</footer>
+<script>
+const toggle=document.querySelector('.menu-toggle'),links=document.querySelector('.links');
+if(toggle&&links){toggle.addEventListener('click',()=>{const open=links.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});}
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;
+document.querySelectorAll('.rv').forEach(x=>{if(io)io.observe(x);else x.classList.add('in')});
+const pg=document.getElementById('pg');let ticking=false;
+addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimationFrame(()=>{pg.style.transform='scaleX('+(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+')';ticking=false})},{passive:true});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
+</script></body></html>

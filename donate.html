@@ -1,0 +1,30 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ساهم معنا | سند</title><meta name="description" content="طرق المساهمة والتبرع لمبادرة سند."><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/style.css"></head><body><i id="pg"></i><a class="skip" href="#main">تجاوز إلى المحتوى</a>
+<nav><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span class="grad">سند</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-links">القائمة ☰</button>
+<div class="links" id="site-links">
+<a href="index.html">الرئيسية</a><a href="index.html#about">من نحن</a>
+<a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="reports.html">الشفافية والتقارير</a>
+</div></div></nav><main id="main" class="wrap">
+<div class="page-hero"><div class="eyebrow">ساهم معنا</div><h1>كن سبباً في <span class="grad">استمرار الطريق</span></h1><p>التبرع متاح للجميع، من داخل جامعة العلوم والتقانة وخارجها. اختر المبلغ الذي يناسبك وحوّله عبر إحدى الوسائل التالية.</p></div>
+<div class="notice">بعد التحويل، أرسل إيصال العملية إلى فريق سند عبر قناة الإشعار المعتمدة. لا يُسجّل التبرع كتَبرع مؤكد إلا بعد التحقق من وصول المبلغ فعلياً.</div>
+<div class="grid pay">
+<div class="card" style="--k:var(--t1)"><span class="n">بنكك</span><span class="no">3708562</span><span class="who">عبد الرحيم صلاح الدين علي</span><button class="cp" data-copy="3708562">نسخ الرقم</button></div>
+<div class="card" style="--k:var(--t3)"><span class="n">أوكاش</span><span class="no">1654580</span><span class="who">عبدالله محمد أحمد خليل</span><button class="cp" data-copy="1654580">نسخ الرقم</button></div>
+<div class="card" style="--k:var(--t2)"><span class="n">فوري</span><span class="no">52399533</span><span class="who">مصطفى الأمين عبد العزيز</span><button class="cp" data-copy="52399533">نسخ الرقم</button></div>
+</div>
+<div class="info-panel"><h3>رقم الإشعار</h3><p class="no" style="font-size:1.8rem;font-weight:800;direction:ltr;text-align:right">0993210259</p><button class="cp" data-copy="0993210259">نسخ الرقم</button><p style="color:var(--sub);margin-top:10px">يرجى التأكد من إرسال الإيصال إلى قناة التواصل المعتمدة لدى المبادرة.</p></div>
+<div class="info-panel"><h3>ملاحظات مهمة</h3><ul><li>لا يوجد حد أدنى أو مبلغ مفروض للتبرع.</li><li>احتفظ بإيصال التحويل حتى يتم تأكيد استلام المبلغ.</li><li>لا ترسل كلمات المرور أو رموز التحقق لأي شخص.</li></ul></div>
+</main><footer><img src="assets/sanad-mark.png" alt="شعار سند"><b>سند</b>
+<span>معًا... ليكمل كل طالب طريقه</span><br><span>مبادرة طلابية · جامعة العلوم والتقانة</span>
+<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب المساعدة</a><a href="reports.html">التقارير</a></div>
+</footer>
+<script>
+const toggle=document.querySelector('.menu-toggle'),links=document.querySelector('.links');
+if(toggle&&links){toggle.addEventListener('click',()=>{const open=links.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});}
+const io=('IntersectionObserver' in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12}):null;
+document.querySelectorAll('.rv').forEach(x=>{if(io)io.observe(x);else x.classList.add('in')});
+const pg=document.getElementById('pg');let ticking=false;
+addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimationFrame(()=>{pg.style.transform='scaleX('+(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+')';ticking=false})},{passive:true});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
+</script></body></html>
