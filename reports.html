@@ -7,13 +7,14 @@
 <a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="reports.html">الشفافية والتقارير</a>
 </div></div></nav><main id="main" class="wrap">
 <div class="page-hero"><div class="eyebrow">الشفافية والتقارير</div><h1>الثقة أساس <span class="grad">عملنا</span></h1><p>نلتزم بتوثيق التبرعات والمصروفات، وعدم نشر أي أرقام إلا بعد التحقق منها.</p></div>
-<div class="empty-state"><div style="font-size:2.2rem">📊</div><h2 style="margin:8px 0">التقارير ستُنشر بعد بدء العمليات المالية</h2><p>المبادرة في مرحلة التأسيس، ولم تُنفّذ حالات مساعدة أو تُعتمد تقارير مالية منشورة حتى الآن. لن نعرض أرقاماً تقديرية أو إنجازات غير منفذة.</p></div>
+<section id="stats" hidden><div class="grid" id="statGrid"></div><p class="upd" id="upd"></p></section>
+<div class="empty-state" id="empty"><div style="font-size:2.2rem">📊</div><h2 style="margin:8px 0">التقارير ستُنشر بعد بدء العمليات المالية</h2><p>المبادرة في مرحلة التأسيس، ولم تُنفّذ حالات مساعدة أو تُعتمد تقارير مالية منشورة حتى الآن. لن نعرض أرقاماً تقديرية أو إنجازات غير منفذة.</p></div>
 <h2 style="margin-top:36px">ما الذي سنوضحه في التقارير؟</h2>
 <div class="grid"><div class="card"><h3>التبرعات المؤكدة</h3><p>إجمالي المبالغ التي تم التحقق من وصولها فعلياً.</p></div><div class="card"><h3>المصروفات</h3><p>المبالغ التي تم صرفها فعلياً لمساعدة الطلاب.</p></div><div class="card"><h3>المتبقي</h3><p>الرصيد المتبقي بعد احتساب التبرعات المؤكدة والمصروفات.</p></div><div class="card"><h3>الحالات المنجزة</h3><p>عدد الحالات التي تمت مساعدتها، دون كشف هوية أي طالب.</p></div></div>
 <div class="notice" style="margin-top:24px">لن ننشر أسماء الطلاب أو أرقامهم الجامعية أو إشعارات التعثر أو أي مستندات تكشف هوياتهم. كما لن ننشر إيصالاً يحتوي على بيانات شخصية أو مالية غير مخصصة للنشر.</div>
 </main><footer><img src="assets/sanad-mark.png" alt="شعار سند"><b>سند</b>
 <span>معًا... ليكمل كل طالب طريقه</span><br><span>مبادرة طلابية · جامعة العلوم والتقانة</span>
-<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب المساعدة</a><a href="reports.html">التقارير</a></div>
+<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب المساعدة</a><a href="reports.html">التقارير</a><a href="https://chat.whatsapp.com/FzDVPoQdqHLEv6On2Dc9SE?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">مجموعة واتساب</a><a href="https://www.instagram.com/sanad_ust?bqrl=bnQzaXNhdjFibWJ0" target="_blank" rel="noopener noreferrer">إنستغرام</a></div>
 </footer>
 <script>
 const toggle=document.querySelector('.menu-toggle'),links=document.querySelector('.links');
@@ -23,4 +24,36 @@ document.querySelectorAll('.rv').forEach(x=>{if(io)io.observe(x);else x.classLis
 const pg=document.getElementById('pg');let ticking=false;
 addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimationFrame(()=>{pg.style.transform='scaleX('+(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+')';ticking=false})},{passive:true});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
+</script>
+<script>
+/* أرقام التقارير: عدّل هذه القيم يدوياً بعد التحقق الفعلي فقط.
+   اتركها null ما لم تتأكد من الرقم. "المتبقي" يُحسب تلقائياً من التبرعات والمصروفات. */
+const REPORT={currency:"جنيه سوداني",confirmed:null,spent:null,cases:null,updated:null};
+(function(){
+  const c=REPORT,ok=v=>typeof v==="number"&&isFinite(v)&&v>=0,items=[];
+  if(ok(c.confirmed))items.push(["التبرعات المؤكدة",c.confirmed,c.currency,"--t2"]);
+  if(ok(c.spent))items.push(["المصروفات",c.spent,c.currency,"--t3"]);
+  if(ok(c.confirmed)&&ok(c.spent))items.push(["المتبقي",c.confirmed-c.spent,c.currency,"--t1"]);
+  if(ok(c.cases))items.push(["الحالات المنجزة",c.cases,"حالة","--t2"]);
+  if(!items.length)return;
+  const fmt=n=>n.toLocaleString("en-US"),box=document.getElementById("statGrid");
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches||!("IntersectionObserver" in window);
+  function count(el,to){
+    if(still){el.textContent=fmt(to);return}
+    const t0=performance.now(),d=1700;
+    (function f(t){const p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(to*e));if(p<1)requestAnimationFrame(f)})(t0);
+  }
+  const io2=still?null:new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");count(e.target.querySelector(".num"),+e.target.dataset.to);io2.unobserve(e.target)}}),{threshold:.3});
+  items.forEach((it,i)=>{
+    const card=document.createElement("div");card.className="card stat rv";card.style.setProperty("--k","var("+it[3]+")");card.style.setProperty("--i",i);card.dataset.to=it[1];
+    const h=document.createElement("h3");h.textContent=it[0];
+    const v=document.createElement("div");v.className="v";const n=document.createElement("span");n.className="num";n.textContent=still?fmt(it[1]):"0";v.append(n);
+    const u=document.createElement("div");u.className="u";u.textContent=it[2];
+    card.append(h,v,u);box.append(card);
+    if(io2)io2.observe(card);else card.classList.add("in");
+  });
+  if(c.updated){document.getElementById("upd").textContent="آخر تحديث: "+c.updated}
+  document.getElementById("stats").hidden=false;
+  document.getElementById("empty").hidden=true;
+})();
 </script></body></html>

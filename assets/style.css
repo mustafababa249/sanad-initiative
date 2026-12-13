@@ -114,3 +114,10 @@ footer .footer-links a{color:var(--t1);font-weight:700}
  .sec{padding-top:82px}
  .page-hero{padding-top:58px}
 }
+
+/* روابط التواصل وأرقام التقارير */
+a.card{display:block}
+.card .btn{margin-top:14px}
+.stat .v{font-size:clamp(2.1rem,6vw,3.1rem);font-weight:800;line-height:1.2;direction:ltr;text-align:right;background:linear-gradient(110deg,var(--t1),var(--t2),var(--t3),var(--t1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 8s linear infinite}
+.stat .u{color:var(--sub);font-size:.95rem}
+.upd{color:var(--sub);text-align:center;margin-top:16px;font-size:.92rem}
