@@ -21,7 +21,7 @@ function doPost(e) {
       if (value === null || value === undefined) return '';
       if (value instanceof Date) return value;
       const s = String(value);
-      return /^[=+@\\-\\t\\r]/.test(s) ? "'" + s : s;
+      return [61, 43, 64, 45, 9, 13].includes(s.charCodeAt(0)) ? "'" + s : s;
     };
     const values = [data.headers, ...data.rows.map(row =>
       Array.from({ length: data.headers.length }, (_, i) => safe(row[i]))
