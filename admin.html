@@ -75,7 +75,9 @@ async function api(resource,method='GET',data=null){
  const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تنفيذ العملية');return d;
 }
 let activeTab='requests',financeCache={campaigns:[],donations:[],expenses:[]},editing=null;
-const fieldInput=(label,name,type='text',value='',required=true)=>{const x=document.createElement('input');x.name=name;x.type=type;x.value=value??'';x.required=required;if(type==='number'){x.min='0.01';x.step='0.01'}return field(label,x)};
+const moneyKeys=['amount','target_amount'];
+function formatMoneyInput(value){const raw=String(value??'').replace(/,/g,'').replace(/[^0-9.]/g,'');const parts=raw.split('.');const whole=(parts.shift()||'').replace(/\B(?=(\d{3})+(?!\d))/g,',');return parts.length?whole+'.'+parts.join('').slice(0,2):whole;}
+const fieldInput=(label,name,type='text',value='',required=true)=>{const x=document.createElement('input');x.name=name;const money=moneyKeys.includes(name);x.type=money?'text':type;x.value=money?formatMoneyInput(value):(value??'');x.required=required;if(money){x.inputMode='decimal';x.autocomplete='off';x.addEventListener('input',()=>{const p=x.selectionStart;x.value=formatMoneyInput(x.value);x.setSelectionRange(x.value.length,x.value.length);});}if(type==='number'&&!money){x.min='0.01';x.step='0.01'}return field(label,x)};
 function financeForm(resource,item=null){
  editing=item?{resource,id:item.id}:null;
  const root=$('financeForm');root.replaceChildren();root.append(el('h2',item?'تعديل سجل':'إضافة سجل جديد'));
@@ -99,6 +101,7 @@ function financeForm(resource,item=null){
  const note=el('span','');actions.append(save,cancel,note);form.append(actions);
  form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;note.textContent='جارٍ الحفظ...';
   const data=Object.fromEntries(new FormData(form).entries());
+  moneyKeys.forEach(k=>{if(data[k]!==undefined)data[k]=data[k].replace(/,/g,'').trim()});
   try{await api(resource,editing?'PATCH':'POST',{...data,...(editing?{id:editing.id}:{})});editing=null;await loadFinance(resource);note.textContent='تم الحفظ.'}
   catch(e){note.textContent=e.message}finally{save.disabled=false}
  });
