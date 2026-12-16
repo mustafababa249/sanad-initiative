@@ -29,10 +29,10 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',a
 (async()=>{
  const empty=document.getElementById('empty'),stats=document.getElementById('stats'),box=document.getElementById('statGrid');
  try{
-  const res=await fetch('/api/reports',{headers:{Accept:'application/json'}});
-  if(!res.ok)throw new Error('reports unavailable');
+  const res=await fetch('/api/reports',{headers:{Accept:'application/json'},cache:'no-store'});
+  if(!res.ok){let detail='';try{const err=await res.json();detail=err.error||''}catch{}throw new Error(detail||('HTTP '+res.status));}
   const data=await res.json();
-  const fmt=n=>Number(n).toLocaleString('en-US');
+  const fmt=n=>Number(n||0).toLocaleString('en-US');
   const items=[
    ['التبرعات المؤكدة',data.donations,data.currency],
    ['المصروفات',data.expenses,data.currency],
@@ -48,6 +48,6 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',a
   });
   if(data.updated_at){const d=new Date(data.updated_at);document.getElementById('upd').textContent='آخر تحديث: '+d.toLocaleString('ar-EG')}
   stats.hidden=false;empty.hidden=true;
- }catch(e){empty.hidden=false;stats.hidden=true;}
+ }catch(e){empty.hidden=false;stats.hidden=true;empty.querySelector('h2').textContent='تعذر تحميل التقارير حالياً';empty.querySelector('p').textContent='لم نتمكن من جلب الأرقام من قاعدة البيانات. حاول تحديث الصفحة لاحقاً.';}
 })();
 </script></body></html>
