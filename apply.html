@@ -7,7 +7,18 @@
 <a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="reports.html">الشفافية والتقارير</a>
 </div></div></nav><main id="main" class="wrap">
 <div class="page-hero"><div class="eyebrow">طلب مساعدة</div><h1>نراجع طلبك <span class="grad">بخصوصية واهتمام</span></h1><p>خدمة طلب المساعدة متاحة حالياً لطلاب جامعة العلوم والتقانة الذين يواجهون صعوبة في سداد الرسوم الدراسية.</p></div>
-<div class="notice">نموذج التقديم الإلكتروني لم يُربط بعد بنظام استقبال آمن. لن نطلب منك إرسال بياناتك أو مستنداتك عبر صفحة غير مؤمّنة. سيتم تفعيل التقديم بعد تجهيز قناة خاصة لاستقبال الطلبات.</div>
+<style>.apply{display:grid;gap:14px;text-align:right}.apply label{display:grid;gap:4px;font-weight:700}.apply input,.apply textarea{font:inherit;color:var(--tx);background:#fff;border:1px solid var(--bd);border-radius:12px;padding:11px 14px;width:100%}.apply .hp{position:absolute;right:-9999px}.apply .btn{justify-self:start}#done b{font-size:2rem;direction:ltr;display:block}</style>
+<form class="apply info-panel" id="apply">
+<label>الاسم الرباعي<input name="full_name" required autocomplete="name" maxlength="100"></label>
+<label>رقم الهاتف (واتساب)<input name="phone" required type="tel" autocomplete="tel" maxlength="30"></label>
+<label>التخصص<input name="major" required maxlength="80"></label>
+<label>الرسوم الدراسية المطلوبة<input name="amount" required inputmode="numeric" maxlength="20"></label>
+<label>شرح مختصر للحالة (اختياري)<textarea name="description" rows="4" maxlength="1000"></textarea></label>
+<input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" type="submit">إرسال الطلب</button>
+<p id="msg" role="alert"></p>
+</form>
+<div class="info-panel" id="done" hidden><h3>وصلنا طلبك</h3><p>رقم طلبك:</p><b id="no"></b><p>احتفظ بهذا الرقم. سنتواصل معك عبر واتساب.</p></div>
 <h2 style="margin-top:34px">كيف تتم مراجعة الطلب؟</h2>
 <div class="steps"><div class="step"><b>1. تقديم البيانات الأولية</b><p>يملأ الطالب نموذج الطلب بالبيانات الأساسية، دون إرفاق مستندات التعثر في هذه المرحلة.</p></div>
 <div class="step"><b>2. المراجعة الأولية</b><p>يراجع القادة الثلاثة الطلب والبيانات المقدمة.</p></div>
@@ -26,4 +37,13 @@ document.querySelectorAll('.rv').forEach(x=>{if(io)io.observe(x);else x.classLis
 const pg=document.getElementById('pg');let ticking=false;
 addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimationFrame(()=>{pg.style.transform='scaleX('+(scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight))+')';ticking=false})},{passive:true});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
+</script><script>
+const f=document.getElementById('apply');
+f.addEventListener('submit',async e=>{e.preventDefault();
+const btn=f.querySelector('button'),msg=document.getElementById('msg');btn.disabled=true;msg.textContent='جارٍ الإرسال...';
+try{const r=await fetch('/api/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});
+if(r.status===429)throw new Error('محاولات كثيرة، انتظر دقيقة');
+const d=await r.json();if(!r.ok)throw new Error(d.error);
+document.getElementById('no').textContent=d.request_no;f.hidden=true;document.getElementById('done').hidden=false;}
+catch(err){msg.textContent=/[\u0600-\u06FF]/.test(err.message)?err.message:'تعذر الإرسال، تأكد من الإنترنت وحاول مرة أخرى';btn.disabled=false;}});
 </script></body></html>
