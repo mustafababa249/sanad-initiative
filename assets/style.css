@@ -121,3 +121,8 @@ a.card{display:block}
 .stat .v{font-size:clamp(2.1rem,6vw,3.1rem);font-weight:800;line-height:1.2;direction:ltr;text-align:right;background:linear-gradient(110deg,var(--t1),var(--t2),var(--t3),var(--t1));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 8s linear infinite}
 .stat .u{color:var(--sub);font-size:.95rem}
 .upd{color:var(--sub);text-align:center;margin-top:16px;font-size:.92rem}
+
+/* Reports statistics grid */
+#statGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:20px}
+@media(max-width:900px){#statGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){#statGrid{grid-template-columns:1fr}}
