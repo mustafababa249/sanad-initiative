@@ -26,34 +26,28 @@ addEventListener('scroll',()=>{if(!pg||ticking)return;ticking=true;requestAnimat
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{const original=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='تم النسخ ✓';}catch(e){b.textContent='تعذر النسخ — انسخ الرقم يدوياً';}setTimeout(()=>b.textContent=original,1800);}));
 </script>
 <script>
-/* أرقام التقارير: عدّل هذه القيم يدوياً بعد التحقق الفعلي فقط.
-   اتركها null ما لم تتأكد من الرقم. "المتبقي" يُحسب تلقائياً من التبرعات والمصروفات. */
-const REPORT={currency:"جنيه سوداني",confirmed:null,spent:null,cases:null,updated:null};
-(function(){
-  const c=REPORT,ok=v=>typeof v==="number"&&isFinite(v)&&v>=0,items=[];
-  if(ok(c.confirmed))items.push(["التبرعات المؤكدة",c.confirmed,c.currency,"--t2"]);
-  if(ok(c.spent))items.push(["المصروفات",c.spent,c.currency,"--t3"]);
-  if(ok(c.confirmed)&&ok(c.spent))items.push(["المتبقي",c.confirmed-c.spent,c.currency,"--t1"]);
-  if(ok(c.cases))items.push(["الحالات المنجزة",c.cases,"حالة","--t2"]);
-  if(!items.length)return;
-  const fmt=n=>n.toLocaleString("en-US"),box=document.getElementById("statGrid");
-  const still=matchMedia("(prefers-reduced-motion: reduce)").matches||!("IntersectionObserver" in window);
-  function count(el,to){
-    if(still){el.textContent=fmt(to);return}
-    const t0=performance.now(),d=1700;
-    (function f(t){const p=Math.min(1,(t-t0)/d),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(to*e));if(p<1)requestAnimationFrame(f)})(t0);
-  }
-  const io2=still?null:new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");count(e.target.querySelector(".num"),+e.target.dataset.to);io2.unobserve(e.target)}}),{threshold:.3});
-  items.forEach((it,i)=>{
-    const card=document.createElement("div");card.className="card stat rv";card.style.setProperty("--k","var("+it[3]+")");card.style.setProperty("--i",i);card.dataset.to=it[1];
-    const h=document.createElement("h3");h.textContent=it[0];
-    const v=document.createElement("div");v.className="v";const n=document.createElement("span");n.className="num";n.textContent=still?fmt(it[1]):"0";v.append(n);
-    const u=document.createElement("div");u.className="u";u.textContent=it[2];
-    card.append(h,v,u);box.append(card);
-    if(io2)io2.observe(card);else card.classList.add("in");
+(async()=>{
+ const empty=document.getElementById('empty'),stats=document.getElementById('stats'),box=document.getElementById('statGrid');
+ try{
+  const res=await fetch('/api/reports',{headers:{Accept:'application/json'}});
+  if(!res.ok)throw new Error('reports unavailable');
+  const data=await res.json();
+  const fmt=n=>Number(n).toLocaleString('en-US');
+  const items=[
+   ['التبرعات المؤكدة',data.donations,data.currency],
+   ['المصروفات',data.expenses,data.currency],
+   ['المتبقي',data.balance,data.currency],
+   ['الحالات المنجزة',data.completed_cases,'حالة']
+  ];
+  items.forEach((item,i)=>{
+   const card=document.createElement('div');card.className='card stat rv';
+   const title=document.createElement('h3');title.textContent=item[0];
+   const value=document.createElement('div');value.className='v';value.textContent=fmt(item[1]);
+   const unit=document.createElement('div');unit.className='u';unit.textContent=item[2];
+   card.append(title,value,unit);box.append(card);
   });
-  if(c.updated){document.getElementById("upd").textContent="آخر تحديث: "+c.updated}
-  document.getElementById("stats").hidden=false;
-  document.getElementById("empty").hidden=true;
+  if(data.updated_at){const d=new Date(data.updated_at);document.getElementById('upd').textContent='آخر تحديث: '+d.toLocaleString('ar-EG')}
+  stats.hidden=false;empty.hidden=true;
+ }catch(e){empty.hidden=false;stats.hidden=true;}
 })();
 </script></body></html>
