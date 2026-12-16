@@ -17,10 +17,10 @@ export default async req => {
   if (!/^SAN-\d{4,10}$/.test(requestNo) || !/^\+?\d{9,15}$/.test(phone)) {
     return reply({ error: 'راجع رقم الطلب ورقم الهاتف.' }, 400);
   }
-  if (!process.env.DATABASE_URL) return reply({ error: 'الخدمة غير متاحة حالياً' }, 503);
+  if (!process.env.ADMIN_DATABASE_URL) return reply({ error: 'الخدمة غير متاحة حالياً' }, 503);
 
   try {
-    const sql = neon(process.env.DATABASE_URL);
+    const sql = neon(process.env.ADMIN_DATABASE_URL);
     const rows = await sql`
       SELECT request_no, status, rejection_reason
       FROM aid_requests
