@@ -40,7 +40,7 @@ document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',a
    ['الحالات المنجزة',data.completed_cases,'حالة']
   ];
   items.forEach((item,i)=>{
-   const card=document.createElement('div');card.className='card stat rv';
+   const card=document.createElement('div');card.className='card stat';
    const title=document.createElement('h3');title.textContent=item[0];
    const value=document.createElement('div');value.className='v';value.textContent=fmt(item[1]);
    const unit=document.createElement('div');unit.className='u';unit.textContent=item[2];
