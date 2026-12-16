@@ -1,5 +1,17 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة التحكم | سند</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/style.css">
-<style>[hidden]{display:none!important}main{padding-top:34px}#q{font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px;margin:22px 0 4px}.num{font-size:2rem;font-weight:800;display:block}.ph{direction:ltr;display:inline-block}</style></head><body>
+<style>
+[hidden]{display:none!important}main{padding-top:34px}
+#q{font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px;margin:22px 0 4px}
+.num{font-size:2rem;font-weight:800;display:block}.ph{direction:ltr;display:inline-block}
+.request-card{margin:16px 0}.request-card h3{margin-top:0}
+.request-meta{display:grid;gap:5px;margin:12px 0}
+.edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.edit-grid label{display:grid;gap:6px;font-weight:700}
+.edit-grid input,.edit-grid select,.edit-grid textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx)}
+.edit-grid textarea{min-height:76px;resize:vertical}
+.save-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.save-status{font-size:.92rem}
+</style></head><body>
 <nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
 <main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
 <section id="panel" hidden><div class="steps" id="stats"></div><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></section></main>
@@ -7,33 +19,71 @@
 <script>
 const id=window.netlifyIdentity,$=x=>document.getElementById(x);
 let all=[];
-const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const STATUSES=['جديد','قيد المراجعة','مقبول مبدئياً','بانتظار المستندات','مكتمل التحقق','مرفوض','تمت المساعدة'];
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
+function field(labelText,control){const l=el('label',labelText);l.append(control);return l;}
+function dateValue(value){if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
 function draw(){
   const q=$('q').value.trim().toLowerCase();
-  $('list').replaceChildren(...all.filter(r=>[r.request_no,r.full_name,r.phone].join(' ').toLowerCase().includes(q)).map(r=>{
-    const c=el('article',null,'info-panel');
-    c.append(el('h3',r.request_no+' | '+r.status),el('p',r.full_name),el('p',r.phone,'ph'),
-      el('p',r.major+' · الرسوم: '+Number(r.amount).toLocaleString('en')),el('p',r.description||''),
-      el('p',new Date(r.created_at).toLocaleDateString('ar-EG')));
-    return c}));
+  const cards=all.filter(r=>[r.request_no,r.full_name,r.phone].join(' ').toLowerCase().includes(q)).map(r=>{
+    const c=el('article',null,'info-panel request-card');
+    c.append(el('h3',r.request_no+' | '+r.status));
+    const meta=el('div',null,'request-meta');
+    meta.append(el('p','الاسم: '+r.full_name),el('p','الهاتف: '+r.phone,'ph'),
+      el('p','التخصص: '+r.major+' · الرسوم: '+Number(r.amount).toLocaleString('en')),
+      el('p','تفاصيل الحالة: '+(r.description||'لا توجد تفاصيل')),
+      el('p','تاريخ التقديم: '+new Date(r.created_at).toLocaleString('ar-EG')));
+    c.append(meta);
+
+    const grid=el('div',null,'edit-grid');
+    const status=el('select');status.name='status';
+    STATUSES.forEach(s=>{const o=el('option',s);o.value=s;status.append(o);});
+    status.value=STATUSES.includes(r.status)?r.status:'جديد';
+    const rejection=el('textarea');rejection.value=r.rejection_reason||'';rejection.maxLength=1000;rejection.placeholder='سبب الرفض (إلزامي عند اختيار مرفوض)';
+    const contacted=el('input');contacted.type='datetime-local';contacted.value=dateValue(r.contacted_at);
+    const notes=el('textarea');notes.value=r.internal_notes||'';notes.maxLength=3000;notes.placeholder='ملاحظات داخلية لا تظهر للطالب';
+    grid.append(field('حالة الطلب',status),field('سبب الرفض',rejection),field('تاريخ التواصل',contacted),field('ملاحظات داخلية',notes));
+    c.append(grid);
+    const row=el('div',null,'save-row');
+    const save=el('button','حفظ التعديلات','btn');save.type='button';
+    const feedback=el('span','','save-status');feedback.setAttribute('role','status');
+    save.addEventListener('click',()=>saveRequest(r.request_no,status,rejection,contacted,notes,save,feedback));
+    row.append(save,feedback);c.append(row);
+    return c;
+  });
+  $('list').replaceChildren(...cards);
+  if(!cards.length)$('list').append(el('p','لا توجد طلبات مطابقة.'));
 }
-async function load(){
+async function saveRequest(requestNo,status,rejection,contacted,notes,button,feedback){
+  const user=id.currentUser();if(!user){feedback.textContent='انتهت الجلسة؛ سجل الدخول مجدداً.';return;}
+  if(status.value==='مرفوض'&&!rejection.value.trim()){feedback.textContent='اكتب سبب الرفض أولاً.';rejection.focus();return;}
+  button.disabled=true;feedback.textContent='جارٍ الحفظ...';
+  try{
+    const r=await fetch('/api/admin',{method:'PATCH',headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},
+      body:JSON.stringify({request_no:requestNo,status:status.value,rejection_reason:rejection.value,contacted_at:contacted.value||null,internal_notes:notes.value})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحفظ');
+    feedback.textContent='تم الحفظ وتسجيل الإجراء.';
+    await load(true);
+  }catch(e){feedback.textContent=e.message||'تعذر الحفظ.';}
+  finally{button.disabled=false;}
+}
+async function load(quiet=false){
   const user=id.currentUser();
   $('auth').textContent=user?'تسجيل الخروج':'تسجيل الدخول';
-  if(!user){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return}
-  $('msg').textContent='جارٍ التحميل...';
+  if(!user){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return;}
+  if(!quiet)$('msg').textContent='جارٍ التحميل...';
   try{
     const r=await fetch('/api/admin',{headers:{Authorization:'Bearer '+await user.jwt()}});
     const d=await r.json();if(!r.ok)throw new Error(d.error);
     all=d.requests;
     const counts={'كل الطلبات':all.length};
-    for(const s of ['جديد','قيد المراجعة','تمت المساعدة'])counts[s]=all.filter(x=>x.status===s).length;
-    $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step');c.append(el('span',v,'num'),el('span',k));return c}));
+    for(const s of STATUSES)counts[s]=all.filter(x=>x.status===s).length;
+    $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step');c.append(el('span',v,'num'),el('span',k));return c;}));
     $('panel').hidden=false;$('msg').textContent='';draw();
-  }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل'}
+  }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل';}
 }
 $('q').addEventListener('input',draw);
 $('auth').addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
-id.on('init',load);id.on('login',()=>{id.close();load()});id.on('logout',load);
+id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
 id.init({locale:'en'});
 </script></body></html>
