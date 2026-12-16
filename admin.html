@@ -1,0 +1,39 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>لوحة التحكم | سند</title><link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="assets/style.css">
+<style>[hidden]{display:none!important}main{padding-top:34px}#q{font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px;margin:22px 0 4px}.num{font-size:2rem;font-weight:800;display:block}.ph{direction:ltr;display:inline-block}</style></head><body>
+<nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
+<main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
+<section id="panel" hidden><div class="steps" id="stats"></div><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></section></main>
+<script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+<script>
+const id=window.netlifyIdentity,$=x=>document.getElementById(x);
+let all=[];
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+function draw(){
+  const q=$('q').value.trim().toLowerCase();
+  $('list').replaceChildren(...all.filter(r=>[r.request_no,r.full_name,r.phone].join(' ').toLowerCase().includes(q)).map(r=>{
+    const c=el('article',null,'info-panel');
+    c.append(el('h3',r.request_no+' | '+r.status),el('p',r.full_name),el('p',r.phone,'ph'),
+      el('p',r.major+' · الرسوم: '+Number(r.amount).toLocaleString('en')),el('p',r.description||''),
+      el('p',new Date(r.created_at).toLocaleDateString('ar-EG')));
+    return c}));
+}
+async function load(){
+  const user=id.currentUser();
+  $('auth').textContent=user?'تسجيل الخروج':'تسجيل الدخول';
+  if(!user){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return}
+  $('msg').textContent='جارٍ التحميل...';
+  try{
+    const r=await fetch('/api/admin',{headers:{Authorization:'Bearer '+await user.jwt()}});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    all=d.requests;
+    const counts={'كل الطلبات':all.length};
+    for(const s of ['جديد','قيد المراجعة','تمت المساعدة'])counts[s]=all.filter(x=>x.status===s).length;
+    $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step');c.append(el('span',v,'num'),el('span',k));return c}));
+    $('panel').hidden=false;$('msg').textContent='';draw();
+  }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل'}
+}
+$('q').addEventListener('input',draw);
+$('auth').addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
+id.on('init',load);id.on('login',()=>{id.close();load()});id.on('logout',load);
+id.init({locale:'en'});
+</script></body></html>
