@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>متابعة طلب | سند</title>
+<meta name="description" content="تابع حالة طلب المساعدة في مبادرة سند باستخدام رقم الطلب ورقم الهاتف المسجل.">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.track-form{display:grid;gap:14px;text-align:right}
+.track-form label{display:grid;gap:5px;font-weight:700}
+.track-form input{font:inherit;color:var(--tx);background:#fff;border:1px solid var(--bd);border-radius:12px;padding:11px 14px;width:100%;direction:ltr;text-align:left}
+.track-result{margin-top:20px}
+.track-status{font-size:1.35rem;font-weight:800}
+.track-error{color:#b42318}
+</style>
+</head>
+<body><i id="pg"></i><a class="skip" href="#main">تجاوز إلى المحتوى</a>
+<nav><div class="wrap">
+<a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span class="grad">سند</span></a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-links">القائمة ☰</button>
+<div class="links" id="site-links">
+<a href="index.html">الرئيسية</a><a href="index.html#about">من نحن</a>
+<a href="donate.html">ساهم معنا</a><a href="apply.html">طلب مساعدة</a><a href="track.html">متابعة الطلب</a><a href="reports.html">الشفافية والتقارير</a>
+</div></div></nav>
+<main id="main" class="wrap">
+<div class="page-hero"><div class="eyebrow">متابعة الطلب</div><h1>اعرف حالة <span class="grad">طلبك</span></h1>
+<p>أدخل رقم الطلب ورقم الهاتف الذي استخدمته عند التقديم. لن نعرض بياناتك الشخصية.</p></div>
+<form id="track" class="track-form info-panel">
+<label>رقم الطلب<input name="request_no" required maxlength="20" placeholder="SAN-0001" autocomplete="off" dir="ltr"></label>
+<label>رقم الهاتف المسجل<input name="phone" required type="tel" maxlength="30" placeholder="رقم واتساب الذي قدمت به" autocomplete="tel" dir="ltr"></label>
+<button class="btn" type="submit">عرض حالة الطلب</button>
+<p id="msg" role="status" aria-live="polite"></p>
+</form>
+<section id="result" class="info-panel track-result" hidden aria-live="polite">
+<h2>حالة الطلب</h2><p id="resultNo"></p><p class="track-status" id="resultStatus"></p>
+<p id="resultReason"></p>
+<p id="nextStep"></p>
+</section>
+<div class="info-panel"><h3>حماية خصوصيتك</h3><p>يتطلب عرض الحالة مطابقة رقم الطلب مع رقم الهاتف المسجل. لا نعرض الاسم أو رقم الهاتف أو قيمة الرسوم في صفحة المتابعة.</p></div>
+</main>
+<footer><img src="assets/sanad-mark.png" alt=""><b>سند</b><span>معًا... ليكمل كل طالب طريقه</span><br><span>مبادرة طلابية · جامعة العلوم والتقانة</span>
+<div class="footer-links"><a href="donate.html">التبرع</a><a href="apply.html">طلب مساعدة</a><a href="track.html">متابعة الطلب</a><a href="reports.html">التقارير</a><a href="https://chat.whatsapp.com/FzDVPoQdqHLEv6On2Dc9SE?s=cl&amp;p=a&amp;iam=2" target="_blank" rel="noopener noreferrer">مجموعة واتساب</a><a href="https://www.instagram.com/sanad_ust?bqrl=bnQzaXNhdjFibWJ0" target="_blank" rel="noopener noreferrer">إنستغرام</a></div>
+</footer>
+<script>
+const toggle=document.querySelector('.menu-toggle'),links=document.querySelector('.links');
+if(toggle&&links)toggle.addEventListener('click',()=>{const open=links.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));});
+const form=document.getElementById('track'),msg=document.getElementById('msg'),result=document.getElementById('result');
+const digits=s=>String(s||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+form.addEventListener('submit',async event=>{
+ event.preventDefault();const button=form.querySelector('button');button.disabled=true;msg.className='';msg.textContent='جارٍ التحقق من البيانات...';result.hidden=true;
+ const data=Object.fromEntries(new FormData(form));data.request_no=data.request_no.trim().toUpperCase();data.phone=digits(data.phone).replace(/[\s-]/g,'');
+ try{
+  const response=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),cache:'no-store'});
+  const payload=await response.json();if(!response.ok)throw new Error(payload.error||'تعذر التحقق من الطلب');
+  document.getElementById('resultNo').textContent='رقم الطلب: '+payload.request_no;
+  document.getElementById('resultStatus').textContent=payload.status;
+  document.getElementById('resultReason').textContent=payload.rejection_reason?'سبب الرفض: '+payload.rejection_reason:'';
+  const next=payload.status==='مرفوض'?'يمكنك التواصل مع فريق سند للاستفسار عن سبب القرار.':payload.status==='بانتظار المستندات'?'يرجى متابعة واتساب؛ سنتواصل معك لطلب إشعار التعثر.':payload.status==='تمت المساعدة'?'تم تسجيل إتمام المساعدة لطلبك.':'طلبك قيد المتابعة. سنتواصل معك عبر واتساب عند الحاجة إلى أي مستند أو معلومة إضافية.';
+  document.getElementById('nextStep').textContent=next;result.hidden=false;msg.textContent='';
+ }catch(error){msg.className='track-error';msg.textContent=error.message||'تعذر التحقق حالياً.';}
+ finally{button.disabled=false;}
+});
+</script></body></html>
