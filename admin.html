@@ -14,7 +14,9 @@
 </style></head><body>
 <nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
 <main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
-<section id="panel" hidden><div class="steps" id="stats"></div><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></section></main>
+<section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
+<div id="requestsView"><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></div>
+<div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div></section></main>
 <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 <script>
 const id=window.netlifyIdentity,$=x=>document.getElementById(x);
@@ -67,6 +69,68 @@ async function saveRequest(requestNo,status,rejection,contacted,notes,button,fee
   }catch(e){feedback.textContent=e.message||'تعذر الحفظ.';}
   finally{button.disabled=false;}
 }
+async function api(resource,method='GET',data=null){
+ const user=id.currentUser();if(!user)throw new Error('سجل الدخول مجدداً.');
+ const r=await fetch('/api/admin?resource='+encodeURIComponent(resource),{method,headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+ const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تنفيذ العملية');return d;
+}
+let activeTab='requests',financeCache={campaigns:[],donations:[],expenses:[]},editing=null;
+const fieldInput=(label,name,type='text',value='',required=true)=>{const x=document.createElement('input');x.name=name;x.type=type;x.value=value??'';x.required=required;if(type==='number'){x.min='0.01';x.step='0.01'}return field(label,x)};
+function financeForm(resource,item=null){
+ editing=item?{resource,id:item.id}:null;
+ const root=$('financeForm');root.replaceChildren();root.append(el('h2',item?'تعديل سجل':'إضافة سجل جديد'));
+ const form=document.createElement('form');form.className='edit-grid';
+ const add=(label,name,type,value,required=true)=>form.append(fieldInput(label,name,type,value,required));
+ if(resource==='campaigns'){
+  add('اسم الحملة','name','text',item?.name||'');add('المبلغ المستهدف بالجنيه','target_amount','number',item?.target_amount||'');
+  add('تاريخ البداية','starts_on','date',item?.starts_on?.slice(0,10)||'');add('تاريخ النهاية (اختياري)','ends_on','date',item?.ends_on?.slice(0,10)||'',false);
+ }else if(resource==='donations'){
+  const select=document.createElement('select');select.name='campaign_id';const none=el('option','تبرع عام — دون حملة');none.value='';select.append(none);
+  financeCache.campaigns.forEach(c=>{const o=el('option',c.name);o.value=c.id;select.append(o)});select.value=item?.campaign_id??'';
+  form.append(field('الحملة (اختياري)',select));
+  add('المبلغ المستلم فعلياً بالجنيه','amount','number',item?.amount||'');add('تاريخ الاستلام','donated_on','date',item?.donated_on?.slice(0,10)||new Date().toISOString().slice(0,10));
+  add('طريقة التبرع','method','text',item?.method||'');
+ }else{
+  add('رقم طلب المساعدة الداخلي (اختياري)','request_id','number',item?.request_id||'',false);add('المبلغ المصروف بالجنيه','amount','number',item?.amount||'');
+  add('تاريخ الصرف','spent_on','date',item?.spent_on?.slice(0,10)||new Date().toISOString().slice(0,10));add('سبب الصرف','reason','text',item?.reason||'');
+ }
+ const actions=el('div',null,'save-row'),save=el('button',item?'حفظ التعديل':'تسجيل بعد التحقق','btn');save.type='submit';
+ const cancel=el('button','إلغاء','btn secondary');cancel.type='button';cancel.addEventListener('click',()=>financeForm(resource));
+ const note=el('span','');actions.append(save,cancel,note);form.append(actions);
+ form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;note.textContent='جارٍ الحفظ...';
+  const data=Object.fromEntries(new FormData(form).entries());
+  try{await api(resource,editing?'PATCH':'POST',{...data,...(editing?{id:editing.id}:{})});editing=null;await loadFinance(resource);note.textContent='تم الحفظ.'}
+  catch(e){note.textContent=e.message}finally{save.disabled=false}
+ });
+ root.append(form);
+}
+async function loadFinance(resource){
+ const d=await api(resource);financeCache[resource]=d.items||[];
+ if(resource!=='campaigns'&&!financeCache.campaigns.length){const c=await api('campaigns');financeCache.campaigns=c.items||[]}
+ const items=financeCache[resource],list=$('financeList');list.replaceChildren();
+ const total=items.reduce((s,x)=>s+Number(x.amount||x.target_amount||0),0);
+ $('financeStats').replaceChildren(el('div',null,'step'));
+ const stat=el('div',null,'step');stat.append(el('span',String(items.length),'num'),el('span','عدد السجلات'));const sum=el('div',null,'step');sum.append(el('span',total.toLocaleString('en'),'num'),el('span',resource==='campaigns'?'إجمالي المستهدف':'إجمالي السجلات'));$('financeStats').replaceChildren(stat,sum);
+ items.forEach(item=>{
+  const card=el('article',null,'info-panel request-card');
+  const details=resource==='campaigns'?item.name+' · المستهدف: '+Number(item.target_amount).toLocaleString('en')+' جنيه':
+   resource==='donations'?'تبرع #'+item.id+' · '+Number(item.amount).toLocaleString('en')+' جنيه · '+(item.method||'')+' · '+(item.campaign_name||'تبرع عام'):
+   'مصروف #'+item.id+' · '+Number(item.amount).toLocaleString('en')+' جنيه · '+item.reason;
+  card.append(el('h3',details),el('p','التاريخ: '+String(item.starts_on||item.donated_on||item.spent_on||'').slice(0,10)));
+  const row=el('div',null,'save-row'),edit=el('button','تعديل','btn secondary'),del=el('button','حذف','btn secondary');
+  edit.type=del.type='button';edit.addEventListener('click',()=>financeForm(resource,item));
+  del.addEventListener('click',async()=>{if(!confirm('تأكيد حذف السجل؟'))return;del.disabled=true;try{await api(resource,'DELETE',{id:item.id});await loadFinance(resource)}catch(e){alert(e.message)}finally{del.disabled=false}});
+  row.append(edit,del);card.append(row);list.append(card);
+ });
+ if(!items.length)list.append(el('p','لا توجد سجلات حتى الآن.'));
+ financeForm(resource);
+}
+function switchTab(tab){
+ activeTab=tab;$('requestsView').hidden=tab!=='requests';$('financeView').hidden=tab==='requests';
+ document.querySelectorAll('[data-tab]').forEach(b=>b.className='btn '+(b.dataset.tab===tab?'':'secondary'));
+ if(tab!=='requests')loadFinance(tab).catch(e=>{$('financeList').textContent=e.message});
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 async function load(quiet=false){
   const user=id.currentUser();
   $('auth').textContent=user?'تسجيل الخروج':'تسجيل الدخول';
@@ -79,7 +143,7 @@ async function load(quiet=false){
     const counts={'كل الطلبات':all.length};
     for(const s of STATUSES)counts[s]=all.filter(x=>x.status===s).length;
     $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step');c.append(el('span',v,'num'),el('span',k));return c;}));
-    $('panel').hidden=false;$('msg').textContent='';draw();
+    $('panel').hidden=false;$('msg').textContent='';draw();if(activeTab!=='requests')switchTab(activeTab);
   }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل';}
 }
 $('q').addEventListener('input',draw);
