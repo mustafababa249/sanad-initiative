@@ -15,7 +15,7 @@
 </style></head><body>
 <nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
 <main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
-<section id="panel" hidden><div class="steps" id="stats"></div><div class="save-row" style="margin:18px 0"><button class="btn" id="googleSheetsExport" type="button">إنشاء جدول Google Sheets ببيانات الطلاب</button><span id="sheetsExportStatus" class="save-status" role="status"></span></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
+<section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
 <div id="requestsView"><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></div>
 <div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div></section></main>
 <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
@@ -150,19 +150,7 @@ async function load(quiet=false){
     $('panel').hidden=false;$('msg').textContent='';draw();if(activeTab!=='requests')switchTab(activeTab);
   }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل';}
 }
-$('googleSheetsExport').addEventListener('click',async()=>{
- const button=$('googleSheetsExport'),status=$('sheetsExportStatus'),user=id.currentUser();
- if(!user){status.textContent='سجل الدخول أولاً.';return;}
- const tab=window.open('about:blank','_blank');
- button.disabled=true;status.textContent='جارٍ إنشاء الجدول...';
- try{
-  const response=await fetch('/api/sheets-export',{method:'POST',headers:{Authorization:'Bearer '+await user.jwt()}});
-  const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'تعذر إنشاء الجدول');
-  status.textContent='تم إنشاء الجدول. عدد الطلبات: '+data.count;
-  if(tab)tab.location.href=data.url;else window.location.href=data.url;
- }catch(error){if(tab)tab.close();status.textContent=error.message||'فشل إنشاء الجدول.';}
- finally{button.disabled=false;}
-});
+
 $('q').addEventListener('input',draw);
 $('auth').addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
 id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
