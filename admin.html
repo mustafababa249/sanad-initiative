@@ -65,7 +65,7 @@ async function saveRequest(requestNo,status,rejection,contacted,notes,button,fee
     const r=await fetch('/api/admin',{method:'PATCH',headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},
       body:JSON.stringify({request_no:requestNo,status:status.value,rejection_reason:rejection.value,contacted_at:contacted.value||null,internal_notes:notes.value})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحفظ');
-    feedback.textContent='تم الحفظ وتسجيل الإجراء.';
+    feedback.textContent=d.audit_logged===false?'تم حفظ التعديل، لكن تعذر تسجيله في سجل التدقيق. لا تكرر العملية.':'تم الحفظ وتسجيل الإجراء.';
     await load(true);
   }catch(e){feedback.textContent=e.message||'تعذر الحفظ.';}
   finally{button.disabled=false;}
@@ -103,7 +103,7 @@ function financeForm(resource,item=null){
  form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;note.textContent='جارٍ الحفظ...';
   const data=Object.fromEntries(new FormData(form).entries());
   moneyKeys.forEach(k=>{if(data[k]!==undefined)data[k]=data[k].replace(/,/g,'').trim()});
-  try{await api(resource,editing?'PATCH':'POST',{...data,...(editing?{id:editing.id}:{})});editing=null;await loadFinance(resource);note.textContent='تم الحفظ.'}
+  try{const result=await api(resource,editing?'PATCH':'POST',{...data,...(editing?{id:editing.id}:{})});editing=null;await loadFinance(resource);note.textContent=result.audit_logged===false?'تم حفظ العملية، لكن تعذر تسجيلها في سجل التدقيق. لا تكرر العملية.':'تم الحفظ وتسجيل الإجراء.'}
   catch(e){note.textContent=e.message}finally{save.disabled=false}
  });
  root.append(form);
@@ -123,7 +123,7 @@ async function loadFinance(resource){
   card.append(el('h3',details),el('p','التاريخ: '+String(item.starts_on||item.donated_on||item.spent_on||'').slice(0,10)));
   const row=el('div',null,'save-row'),edit=el('button','تعديل','btn secondary'),del=el('button','حذف','btn secondary');
   edit.type=del.type='button';edit.addEventListener('click',()=>financeForm(resource,item));
-  del.addEventListener('click',async()=>{if(!confirm('تأكيد حذف السجل؟'))return;del.disabled=true;try{await api(resource,'DELETE',{id:item.id});await loadFinance(resource)}catch(e){alert(e.message)}finally{del.disabled=false}});
+  del.addEventListener('click',async()=>{if(!confirm('تأكيد حذف السجل؟'))return;del.disabled=true;try{const result=await api(resource,'DELETE',{id:item.id});await loadFinance(resource);if(result.audit_logged===false)alert('تم الحذف، لكن تعذر تسجيله في سجل التدقيق.')}catch(e){alert(e.message)}finally{del.disabled=false}});
   row.append(edit,del);card.append(row);list.append(card);
  });
  if(!items.length)list.append(el('p','لا توجد سجلات حتى الآن.'));
