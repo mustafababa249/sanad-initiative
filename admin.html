@@ -4,6 +4,7 @@
 #q{font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px;margin:22px 0 4px}
 .num{font-size:2rem;font-weight:800;display:block}.ph{direction:ltr;display:inline-block}
 .request-card{margin:16px 0}.request-card h3{margin-top:0}
+#stats .step{cursor:pointer;transition:border-color .15s,transform .15s}#stats .step:hover{transform:translateY(-2px)}#stats .step.active{border:2px solid var(--accent,#2563eb);background:rgba(37,99,235,.07)}#stats .step:focus-visible{outline:3px solid var(--accent,#2563eb);outline-offset:3px}
 .request-meta{display:grid;gap:5px;margin:12px 0}
 .edit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
 .edit-grid label{display:grid;gap:6px;font-weight:700}
@@ -20,14 +21,14 @@
 <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
 <script>
 const id=window.netlifyIdentity,$=x=>document.getElementById(x);
-let all=[];
+let all=[];let activeStatus=null;
 const STATUSES=['جديد','قيد المراجعة','مقبول مبدئياً','بانتظار المستندات','مكتمل التحقق','مرفوض','تمت المساعدة'];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
 function field(labelText,control){const l=el('label',labelText);l.append(control);return l;}
 function dateValue(value){if(!value)return '';const d=new Date(value);if(Number.isNaN(d.getTime()))return '';const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);}
 function draw(){
   const q=$('q').value.trim().toLowerCase();
-  const cards=all.filter(r=>[r.request_no,r.full_name,r.phone].join(' ').toLowerCase().includes(q)).map(r=>{
+  const cards=all.filter(r=>(activeStatus===null||r.status===activeStatus)&&[r.request_no,r.full_name,r.phone].join(' ').toLowerCase().includes(q)).map(r=>{
     const c=el('article',null,'info-panel request-card');
     c.append(el('h3',r.request_no+' | '+r.status));
     const meta=el('div',null,'request-meta');
@@ -145,7 +146,7 @@ async function load(quiet=false){
     all=d.requests;
     const counts={'كل الطلبات':all.length};
     for(const s of STATUSES)counts[s]=all.filter(x=>x.status===s).length;
-    $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step');c.append(el('span',v,'num'),el('span',k));return c;}));
+    $('stats').replaceChildren(...Object.entries(counts).map(([k,v])=>{const c=el('div',null,'step'+((activeStatus===null&&k==='كل الطلبات'||activeStatus===k)?' active':''));c.tabIndex=0;c.setAttribute('role','button');c.setAttribute('aria-pressed',String(activeStatus===null&&k==='كل الطلبات'||activeStatus===k));c.append(el('span',v,'num'),el('span',k));const choose=()=>{activeStatus=k==='كل الطلبات'?null:k;draw();$('stats').querySelectorAll('.step').forEach(x=>{const selected=x===c;x.classList.toggle('active',selected);x.setAttribute('aria-pressed',String(selected));});};c.addEventListener('click',choose);c.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}});return c;}));
     $('panel').hidden=false;$('msg').textContent='';draw();if(activeTab!=='requests')switchTab(activeTab);
   }catch(e){$('panel').hidden=true;$('msg').textContent=e.message||'تعذر التحميل';}
 }
