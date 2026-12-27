@@ -2,5 +2,13 @@
   "name": "sanad-initiative",
   "private": true,
   "type": "module",
-  "dependencies": { "@neondatabase/serverless": "1.2.2" }
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2"
+  },
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
 }
