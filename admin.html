@@ -12,7 +12,7 @@
 .edit-grid textarea{min-height:76px;resize:vertical}
 .save-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 .save-status{font-size:.92rem}
-</style></head><body>
+</style><script src="assets/config.js"></script></head><body>
 <nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
 <main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
 <section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
@@ -62,7 +62,7 @@ async function saveRequest(requestNo,status,rejection,contacted,notes,button,fee
   if(status.value==='مرفوض'&&!rejection.value.trim()){feedback.textContent='اكتب سبب الرفض أولاً.';rejection.focus();return;}
   button.disabled=true;feedback.textContent='جارٍ الحفظ...';
   try{
-    const r=await fetch('/api/admin',{method:'PATCH',headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},
+    const r=await fetch(window.SANAD_API+'/api/admin',{method:'PATCH',headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},
       body:JSON.stringify({request_no:requestNo,status:status.value,rejection_reason:rejection.value,contacted_at:contacted.value||null,internal_notes:notes.value})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحفظ');
     feedback.textContent=d.audit_logged===false?'تم حفظ التعديل، لكن تعذر تسجيله في سجل التدقيق. لا تكرر العملية.':'تم الحفظ وتسجيل الإجراء.';
@@ -72,7 +72,7 @@ async function saveRequest(requestNo,status,rejection,contacted,notes,button,fee
 }
 async function api(resource,method='GET',data=null){
  const user=id.currentUser();if(!user)throw new Error('سجل الدخول مجدداً.');
- const r=await fetch('/api/admin?resource='+encodeURIComponent(resource),{method,headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+ const r=await fetch(window.SANAD_API+'/api/admin?resource='+encodeURIComponent(resource),{method,headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
  const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تنفيذ العملية');return d;
 }
 let activeTab='requests',financeCache={campaigns:[],donations:[],expenses:[]},editing=null;
@@ -141,7 +141,7 @@ async function load(quiet=false){
   if(!user){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return;}
   if(!quiet)$('msg').textContent='جارٍ التحميل...';
   try{
-    const r=await fetch('/api/admin',{headers:{Authorization:'Bearer '+await user.jwt()}});
+    const r=await fetch(window.SANAD_API+'/api/admin',{headers:{Authorization:'Bearer '+await user.jwt()}});
     const d=await r.json();if(!r.ok)throw new Error(d.error);
     all=d.requests;
     const counts={'كل الطلبات':all.length};
@@ -154,5 +154,5 @@ async function load(quiet=false){
 $('q').addEventListener('input',draw);
 $('auth').addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
 id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
-id.init({locale:'en'});
+id.init({locale:'en',APIUrl:window.SANAD_IDENTITY_API});
 </script></body></html>
