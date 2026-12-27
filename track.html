@@ -14,7 +14,7 @@
 .track-status{font-size:1.35rem;font-weight:800}
 .track-error{color:#b42318}
 </style>
-</head>
+<script src="assets/config.js"></script></head>
 <body><i id="pg"></i><a class="skip" href="#main">تجاوز إلى المحتوى</a>
 <nav><div class="wrap">
 <a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span class="grad">سند</span></a>
@@ -51,7 +51,7 @@ form.addEventListener('submit',async event=>{
  event.preventDefault();const button=form.querySelector('button');button.disabled=true;msg.className='';msg.textContent='جارٍ التحقق من البيانات...';result.hidden=true;
  const data=Object.fromEntries(new FormData(form));data.request_no=data.request_no.trim().toUpperCase();data.phone=digits(data.phone).replace(/[\s-]/g,'');
  try{
-  const response=await fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),cache:'no-store'});
+  const response=await fetch(window.SANAD_API+'/api/track',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify(data),cache:'no-store'});
   const payload=await response.json();if(!response.ok)throw new Error(payload.error||'تعذر التحقق من الطلب');
   document.getElementById('resultNo').textContent='رقم الطلب: '+payload.request_no;
   document.getElementById('resultStatus').textContent=payload.status;
