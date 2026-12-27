@@ -87,7 +87,7 @@ export default {
  async fetch(req,env){
   const origin=req.headers.get("Origin")||"";
   if(origin!==ORIGIN)return json({error:"المصدر غير مسموح"},403,ORIGIN);
-  if(req.method==="OPTIONS")return json({},204,origin);
+  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type","Vary":"Origin"}});
   const url=new URL(req.url),path=url.pathname;
   try{
    if(path==="/api/apply"){
