@@ -91,6 +91,24 @@ async function admin(req,env,url){
  const sql=db(env),resource=url.searchParams.get("resource")||"requests";
  if(!["GET","POST","PATCH","DELETE"].includes(req.method))return json({error:"طريقة الطلب غير مدعومة"},405);
  if(resource==="requests"){
+  if(req.method==="DELETE"){
+   const rl=await rateLimit(env,req,"RATE_LIMIT_ADMIN",20,60);
+   if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,ORIGIN,{"Retry-After":"60"});
+   const b=await bodyOf(req),no=txt(b&&b.request_no,40);
+   if(!no)return json({error:"رقم الطلب مطلوب"},400);
+   try{
+    const rows=await sql`DELETE FROM aid_requests WHERE request_no=${no} RETURNING id,request_no`;
+    if(!rows.length)return json({error:"لم يتم العثور على الطلب"},404);
+    return json({success:true,deleted:rows[0].request_no,audit_logged:await auditSafely(sql,"حذف طلب مساعدة","aid_requests",rows[0].id,auth.email)});
+   }catch(e){
+    console.error("delete request:",e.code||e.name);
+    return json({error:"لا يمكن حذف الطلب لارتباطه بسجل مصروف أو قرار. احذف السجل المرتبط أولاً."},409);
+   }
+  }
+  if(req.method==="PATCH"){
+   const rl=await rateLimit(env,req,"RATE_LIMIT_ADMIN",20,60);
+   if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,ORIGIN,{"Retry-After":"60"});
+  }
   if(req.method==="GET"){const requests=await sql`SELECT request_no,full_name,phone,major,amount,description,status,rejection_reason,contacted_at,internal_notes,created_at FROM aid_requests ORDER BY id DESC`;return json({requests})}
   if(req.method!=="PATCH")return json({error:"طريقة الطلب غير مدعومة"},405);
   const b=await bodyOf(req);if(!b)return json({error:"بيانات التعديل غير صالحة"},400);
