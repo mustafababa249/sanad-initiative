@@ -126,6 +126,24 @@ async function admin(req,env,url){
   if(!rows.length)return json({error:"لم يتم العثور على الطلب"},404);
   return json({success:true,request:rows[0],audit_logged:await auditSafely(sql,"تحديث إداري لحالة طلب مساعدة","aid_requests",rows[0].id,auth.email)});
  }
+ if(resource==="archived"){
+  if(req.method!=="GET")return json({error:"طريقة الطلب غير مدعومة"},405);
+  const items=await sql`SELECT a.request_no,a.full_name,a.phone,a.major,a.amount,a.status,a.created_at,x.archived_at,x.note,l.display_name AS archived_by_name
+    FROM request_archive x JOIN aid_requests a ON a.id=x.request_id
+    LEFT JOIN leaders l ON l.id=x.archived_by
+    ORDER BY x.archived_at DESC`;
+  return json({items});
+ }
+ if(resource==="restore"){
+  if(req.method!=="POST")return json({error:"طريقة الطلب غير مدعومة"},405);
+  const rl=await rateLimit(env,req,"RATE_LIMIT_ADMIN",20,60);
+  if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,ORIGIN,{"Retry-After":"60"});
+  const b=await bodyOf(req),no=txt(b&&b.request_no,40);
+  if(!no)return json({error:"رقم الطلب مطلوب"},400);
+  const rows=await sql`DELETE FROM request_archive x USING aid_requests a WHERE x.request_id=a.id AND a.request_no=${no} RETURNING x.request_id`;
+  if(!rows.length)return json({error:"الطلب غير مؤرشف أو غير موجود"},404);
+  return json({success:true,restored:no,audit_logged:await auditSafely(sql,"استرجاع طلب مساعدة من الأرشيف","aid_requests",rows[0].request_id,auth.email)});
+ }
  if(!["campaigns","donations","expenses"].includes(resource))return json({error:"القسم غير معروف"},404);
  if(req.method==="GET"){
   if(resource==="campaigns")return json({items:await sql`SELECT id,name,target_amount,starts_on,ends_on FROM campaigns ORDER BY starts_on DESC,id DESC`});

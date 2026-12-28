@@ -20,9 +20,10 @@
 <input id="pw" name="pw" type="password" autocomplete="current-password" required style="font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px">
 <div class="save-row"><button class="btn" type="submit">دخول</button><span id="loginMsg" class="save-status" role="status"></span></div>
 </form></section>
-<section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
+<section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button><button class="btn secondary" data-tab="archived">المؤرشف</button></div>
 <div id="requestsView"><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></div>
-<div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div></section></main>
+<div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div>
+<div id="archivedView" hidden><p class="save-status">الطلبات المؤرشفة لا تظهر للطلاب ولا في القائمة الرئيسية، ويمكن استرجاعها في أي وقت.</p><div id="archivedList"></div></div></section></main>
 <script>
 const $=x=>document.getElementById(x);
 const TOKEN_KEY='sanad_admin_token';
@@ -155,9 +156,47 @@ async function loadFinance(resource){
  financeForm(resource);
 }
 function switchTab(tab){
- activeTab=tab;$('requestsView').hidden=tab!=='requests';$('financeView').hidden=tab==='requests';
+ activeTab=tab;
+ $('requestsView').hidden=tab!=='requests';
+ $('archivedView').hidden=tab!=='archived';
+ $('financeView').hidden=(tab==='requests'||tab==='archived');
  document.querySelectorAll('[data-tab]').forEach(b=>b.className='btn '+(b.dataset.tab===tab?'':'secondary'));
- if(tab!=='requests')loadFinance(tab).catch(e=>{$('financeList').textContent=e.message});
+ if(tab==='archived')loadArchived().catch(e=>{$('archivedList').textContent=e.message});
+ else if(tab!=='requests')loadFinance(tab).catch(e=>{$('financeList').textContent=e.message});
+}
+async function loadArchived(){
+ const box=$('archivedList');box.replaceChildren(el('p','جارٍ التحميل...'));
+ const r=await fetch(window.SANAD_API+'/api/admin?resource=archived',{headers:authHeaders()});
+ if(r.status===401){setToken('');$('msg').textContent='انتهت الجلسة؛ سجل الدخول من جديد.';load();return;}
+ const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تحميل المؤرشف');
+ box.replaceChildren();
+ if(!d.items.length){box.append(el('p','لا توجد طلبات مؤرشفة.'));return;}
+ d.items.forEach(it=>{
+  const c=el('article',null,'info-panel request-card');
+  c.append(el('h3',it.request_no+' | '+it.status));
+  const meta=el('div',null,'request-meta');
+  meta.append(el('p','الاسم: '+it.full_name),el('p','الهاتف: '+it.phone,'ph'),
+   el('p','التخصص: '+it.major+' · الرسوم: '+Number(it.amount).toLocaleString('en')),
+   el('p','أُرشف في: '+new Date(it.archived_at).toLocaleString('ar-EG')),
+   el('p','أرشفه: '+(it.archived_by_name||'غير معروف')));
+  c.append(meta);
+  const row=el('div',null,'save-row');
+  const btn=el('button','استرجاع الطلب','btn');btn.type='button';
+  const fb=el('span','','save-status');fb.setAttribute('role','status');
+  let armed=false,t=null;
+  const disarm=()=>{armed=false;btn.textContent='استرجاع الطلب';btn.style.background='';if(t)clearTimeout(t);};
+  btn.addEventListener('click',async()=>{
+   if(!armed){armed=true;btn.textContent='تأكيد الاسترجاع؟ اضغط مرة أخرى';btn.style.background='#eef7ee';t=setTimeout(disarm,5000);return;}
+   clearTimeout(t);btn.disabled=true;btn.textContent='جارٍ الاسترجاع...';
+   try{
+    const res=await fetch(window.SANAD_API+'/api/admin?resource=restore',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({request_no:it.request_no})});
+    let dd=null;try{dd=await res.json()}catch{}
+    if(!res.ok)throw new Error(dd&&dd.error?dd.error:'تعذر الاسترجاع');
+    await load(true);await loadArchived();$('msg').textContent='تم استرجاع الطلب '+it.request_no;
+   }catch(err){disarm();btn.disabled=false;fb.textContent=err.message||'تعذر الاسترجاع';fb.style.color='#b91c1c';}
+  });
+  row.append(btn,fb);c.append(row);box.append(c);
+ });
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 async function load(quiet=false){
