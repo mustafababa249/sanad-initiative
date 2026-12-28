@@ -5,7 +5,7 @@ const ORIGIN = "https://mustafababa249.github.io";
 const json = (data, status=200, origin=ORIGIN, extra=null) => new Response(JSON.stringify(data), {status, headers:{
   "Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
   "Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers":"Authorization,Content-Type","Vary":"Origin",...(extra||{})
+  "Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Expose-Headers":"Retry-After","Vary":"Origin",...(extra||{})
 }});
 const txt=(v,n)=>typeof v==="string"?v.trim().slice(0,n):"";
 const digits=s=>String(s||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
