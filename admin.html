@@ -18,7 +18,8 @@
 <section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
 <div id="requestsView"><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></div>
 <div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div></section></main>
-<script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+<script>var __authBtn=document.getElementById('auth');if(__authBtn){__authBtn.disabled=true;__authBtn.textContent='جارٍ تحميل خدمة الدخول…';}</script>
+<script src="https://identity.netlify.com/v1/netlify-identity-widget.js" onerror="window.__sanadIdentityLoadError=true"></script>
 <script>
 const id=window.netlifyIdentity,$=x=>document.getElementById(x);
 let all=[];let activeStatus=null;
@@ -152,7 +153,19 @@ async function load(quiet=false){
 }
 
 $('q').addEventListener('input',draw);
-$('auth').addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
-id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
-id.init({locale:'en',APIUrl:window.SANAD_IDENTITY_API});
+const authBtn=$('auth'),msgEl=$('msg');
+function identityUnavailable(detail){
+ if(authBtn){authBtn.disabled=true;authBtn.textContent='الدخول غير متاح';}
+ if(msgEl){msgEl.textContent='تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصالك بالإنترنت ثم أعد تحميل الصفحة، ولو استمرت المشكلة أبلغ مسؤول سند.';msgEl.setAttribute('role','alert');}
+ console.error('identity unavailable:',detail||'widget not loaded');
+}
+if(!id||typeof id.init!=='function'){identityUnavailable(window.__sanadIdentityLoadError?'script error':'widget missing');}
+else{
+ try{
+  authBtn.disabled=false;authBtn.textContent='تسجيل الدخول';
+  authBtn.addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
+  id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
+  id.init({locale:'en',APIUrl:window.SANAD_IDENTITY_API});
+ }catch(e){identityUnavailable(e&&e.message);}
+}
 </script></body></html>
