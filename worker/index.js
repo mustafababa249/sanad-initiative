@@ -25,8 +25,8 @@ async function authorize(req,env){
  if(!email||!allowed.includes(email))return {error:json({error:"ليست لديك صلاحية"},403)};
  return {email};
 }
-async function auditSafely(sql,action,table,id=null){
- try{await sql`INSERT INTO audit_log(leader_id,action,table_name,record_id) VALUES(NULL,${action},${table},${id})`;return true}
+async function auditSafely(sql,action,table,id=null,email=null){
+ try{await sql`INSERT INTO audit_log(leader_id,action,table_name,record_id) VALUES((SELECT id FROM leaders WHERE lower(auth_user_id)=lower(${email}) LIMIT 1),${action},${table},${id})`;return true}
  catch(e){console.error("audit log:",e.code||e.name);return false}
 }
 async function admin(req,env,url){
@@ -44,7 +44,7 @@ async function admin(req,env,url){
   let contacted=null;if(b.contacted_at){const d=new Date(b.contacted_at);if(Number.isNaN(d.getTime()))return json({error:"تاريخ التواصل غير صالح"},400);contacted=d.toISOString()}
   const rows=await sql`UPDATE aid_requests SET status=${status},rejection_reason=${status==="مرفوض"?reason:(reason||null)},contacted_at=${contacted},internal_notes=${notes||null} WHERE request_no=${no} RETURNING id,request_no,status,rejection_reason,contacted_at,internal_notes`;
   if(!rows.length)return json({error:"لم يتم العثور على الطلب"},404);
-  return json({success:true,request:rows[0],audit_logged:await auditSafely(sql,"تحديث إداري لحالة طلب مساعدة","aid_requests",rows[0].id)});
+  return json({success:true,request:rows[0],audit_logged:await auditSafely(sql,"تحديث إداري لحالة طلب مساعدة","aid_requests",rows[0].id,auth.email)});
  }
  if(!["campaigns","donations","expenses"].includes(resource))return json({error:"القسم غير معروف"},404);
  if(req.method==="GET"){
@@ -57,7 +57,7 @@ async function admin(req,env,url){
   if(!Number.isInteger(id)||id<=0)return json({error:"المعرف غير صالح"},400);
   const rows=resource==="campaigns"?await sql`DELETE FROM campaigns WHERE id=${id} RETURNING id`:resource==="donations"?await sql`DELETE FROM donations WHERE id=${id} RETURNING id`:await sql`DELETE FROM expenses WHERE id=${id} RETURNING id`;
   if(!rows.length)return json({error:"السجل غير موجود"},404);
-  return json({success:true,audit_logged:await auditSafely(sql,"حذف سجل مالي",resource,id)});
+  return json({success:true,audit_logged:await auditSafely(sql,"حذف سجل مالي",resource,id,auth.email)});
  }
  if(!["POST","PATCH"].includes(req.method))return json({error:"طريقة الطلب غير مدعومة"},405);
  if(req.method==="PATCH"&&(!Number.isInteger(id)||id<=0))return json({error:"المعرف غير صالح"},400);
@@ -81,14 +81,23 @@ async function admin(req,env,url){
   action=req.method==="POST"?"تسجيل مصروف منفذ فعلياً":"تعديل سجل مصروف منفذ";
  }
  if(!rows.length)return json({error:"السجل غير موجود"},404);
- return json({success:true,item:rows[0],audit_logged:await auditSafely(sql,action,resource,rows[0].id)});
+ return json({success:true,item:rows[0],audit_logged:await auditSafely(sql,action,resource,rows[0].id,auth.email)});
 }
 export default {
  async fetch(req,env){
   const origin=req.headers.get("Origin")||"";
+  const url=new URL(req.url),path=url.pathname;
+  if(path==="/api/health"){
+   if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"طريقة الطلب غير مدعومة"},405,"*");
+   const required=["DATABASE_URL","ADMIN_EMAILS","IDENTITY_URL"];
+   const missing=required.filter(k=>!env[k]).length;
+   let database="unavailable";
+   if(env.ADMIN_DATABASE_URL||env.DATABASE_URL){try{const sql=db(env);await sql`SELECT 1`;database="ok"}catch(e){console.error("health db:",e.code||e.name);database="error"}}
+   const ok=missing===0&&database==="ok";
+   return json({status:ok?"ok":"degraded",service:"sanad-api",time:new Date().toISOString(),database,config_complete:missing===0},ok?200:503,"*");
+  }
   if(origin!==ORIGIN)return json({error:"المصدر غير مسموح"},403,ORIGIN);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type","Vary":"Origin"}});
-  const url=new URL(req.url),path=url.pathname;
   try{
    if(path==="/api/apply"){
     if(req.method!=="POST")return json({error:"طريقة غير مسموحة"},405,origin);
