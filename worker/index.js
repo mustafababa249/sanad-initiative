@@ -111,7 +111,7 @@ export default {
    if(path==="/api/apply"){
     if(req.method!=="POST")return json({error:"طريقة غير مسموحة"},405,origin);
     const rl=await rateLimit(env,req,"RATE_LIMIT_APPLY");
-    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":String(rl.retry)});
+    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
     const b=await bodyOf(req);if(!b||b.website)return json({error:"بيانات غير صالحة"},400,origin);
     const name=txt(b.full_name,100),phone=digits(txt(b.phone,30)).replace(/[\s-]/g,""),major=txt(b.major,80),value=amount(b.amount),description=txt(b.description,1000)||null;
     if(name.split(/\s+/).length<4)return json({error:"اكتب الاسم رباعياً"},400,origin);
@@ -124,7 +124,7 @@ export default {
    if(path==="/api/track"){
     if(req.method!=="POST")return json({error:"طريقة الطلب غير مدعومة"},405,origin);
     const rl=await rateLimit(env,req,"RATE_LIMIT_TRACK");
-    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":String(rl.retry)});
+    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
     const b=await bodyOf(req),no=String(b?.request_no||"").trim().toUpperCase(),phone=digits(String(b?.phone||"").trim()).replace(/[\s-]/g,"");
     if(!/^SAN-\d{4,10}$/.test(no)||!/^\+?\d{9,15}$/.test(phone))return json({error:"راجع رقم الطلب ورقم الهاتف."},400,origin);
     const sql=db(env),rows=await sql`SELECT request_no,status,rejection_reason FROM aid_requests WHERE request_no=${no} AND phone=${phone} LIMIT 1`;
