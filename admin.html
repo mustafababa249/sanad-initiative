@@ -59,22 +59,22 @@ function draw(){
     const save=el('button','حفظ التعديلات','btn');save.type='button';
     const feedback=el('span','','save-status');feedback.setAttribute('role','status');
     save.addEventListener('click',()=>saveRequest(r.request_no,status,rejection,contacted,notes,save,feedback));
-    const del=el('button','حذف الطلب','btn secondary');del.type='button';
+    const del=el('button','أرشفة الطلب','btn secondary');del.type='button';
     del.style.color='#b91c1c';del.style.borderColor='#f0c4c4';
     let armed=false,armTimer=null;
-    const disarm=()=>{armed=false;del.textContent='حذف الطلب';del.style.background='';if(armTimer)clearTimeout(armTimer);};
+    const disarm=()=>{armed=false;del.textContent='أرشفة الطلب';del.style.background='';if(armTimer)clearTimeout(armTimer);};
     del.addEventListener('click',async()=>{
       if(!armed){
-        armed=true;del.textContent='تأكيد الحذف؟ اضغط مرة أخرى';del.style.background='#fdecec';
+        armed=true;del.textContent='تأكيد الأرشفة؟ اضغط مرة أخرى';del.style.background='#fdecec';
         armTimer=setTimeout(disarm,5000);return;
       }
-      clearTimeout(armTimer);del.disabled=true;del.textContent='جارٍ الحذف...';
+      clearTimeout(armTimer);del.disabled=true;del.textContent='جارٍ الأرشفة...';
       try{
         const res=await fetch(window.SANAD_API+'/api/admin?resource=requests',{method:'DELETE',headers:{...authHeaders(),'Content-Type':'application/json'},body:JSON.stringify({request_no:r.request_no})});
         let d=null;try{d=await res.json()}catch{}
-        if(!res.ok)throw new Error(d&&d.error?d.error:'تعذر حذف الطلب');
-        await load(true);$('msg').textContent='تم حذف الطلب '+r.request_no;
-      }catch(err){disarm();del.disabled=false;feedback.textContent=err.message||'تعذر حذف الطلب';feedback.style.color='#b91c1c';}
+        if(!res.ok)throw new Error(d&&d.error?d.error:'تعذر أرشفة الطلب');
+        await load(true);$('msg').textContent='تمت أرشفة الطلب '+r.request_no+' — اختفى من اللوحة ومن المتابعة، ويمكن استرجاعه.';
+      }catch(err){disarm();del.disabled=false;feedback.textContent=err.message||'تعذر أرشفة الطلب';feedback.style.color='#b91c1c';}
     });
     row.append(save,del,feedback);c.append(row);
     return c;

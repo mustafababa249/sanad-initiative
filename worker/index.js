@@ -97,19 +97,24 @@ async function admin(req,env,url){
    const b=await bodyOf(req),no=txt(b&&b.request_no,40);
    if(!no)return json({error:"رقم الطلب مطلوب"},400);
    try{
-    const rows=await sql`DELETE FROM aid_requests WHERE request_no=${no} RETURNING id,request_no`;
-    if(!rows.length)return json({error:"لم يتم العثور على الطلب"},404);
-    return json({success:true,deleted:rows[0].request_no,audit_logged:await auditSafely(sql,"حذف طلب مساعدة","aid_requests",rows[0].id,auth.email)});
+    const rows=await sql`INSERT INTO request_archive(request_id,archived_by,note)
+      SELECT a.id,(SELECT id FROM leaders WHERE lower(auth_user_id)=lower(${auth.email}) LIMIT 1),${'أرشفة من لوحة الإدارة'}
+      FROM aid_requests a
+      WHERE a.request_no=${no} AND NOT EXISTS (SELECT 1 FROM request_archive x WHERE x.request_id=a.id)
+      ON CONFLICT (request_id) DO NOTHING
+      RETURNING request_id`;
+    if(!rows.length)return json({error:"لم يتم العثور على الطلب أو أنه مؤرشف بالفعل"},404);
+    return json({success:true,archived:no,audit_logged:await auditSafely(sql,"أرشفة طلب مساعدة","aid_requests",rows[0].request_id,auth.email)});
    }catch(e){
-    console.error("delete request:",e.code||e.name);
-    return json({error:"لا يمكن حذف الطلب لارتباطه بسجل مصروف أو قرار. احذف السجل المرتبط أولاً."},409);
+    console.error("archive request:",e.code||e.name);
+    return json({error:"تعذر أرشفة الطلب. حاول مرة أخرى أو أبلغ مسؤول سند."},500);
    }
   }
   if(req.method==="PATCH"){
    const rl=await rateLimit(env,req,"RATE_LIMIT_ADMIN",20,60);
    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,ORIGIN,{"Retry-After":"60"});
   }
-  if(req.method==="GET"){const requests=await sql`SELECT request_no,full_name,phone,major,amount,description,status,rejection_reason,contacted_at,internal_notes,created_at FROM aid_requests ORDER BY id DESC`;return json({requests})}
+  if(req.method==="GET"){const requests=await sql`SELECT a.request_no,a.full_name,a.phone,a.major,a.amount,a.description,a.status,a.rejection_reason,a.contacted_at,a.internal_notes,a.created_at FROM aid_requests a WHERE NOT EXISTS (SELECT 1 FROM request_archive x WHERE x.request_id=a.id) ORDER BY a.id DESC`;return json({requests})}
   if(req.method!=="PATCH")return json({error:"طريقة الطلب غير مدعومة"},405);
   const b=await bodyOf(req);if(!b)return json({error:"بيانات التعديل غير صالحة"},400);
   const no=txt(b.request_no,40),status=txt(b.status,40),reason=typeof b.rejection_reason==="string"?b.rejection_reason.trim():"",notes=typeof b.internal_notes==="string"?b.internal_notes.trim():"";
@@ -117,7 +122,7 @@ async function admin(req,env,url){
   if(status==="مرفوض"&&!reason)return json({error:"اكتب سبب الرفض قبل حفظ الطلب"},400);
   if(reason.length>1000||notes.length>3000)return json({error:"تجاوزت الملاحظات الحد المسموح"},400);
   let contacted=null;if(b.contacted_at){const d=new Date(b.contacted_at);if(Number.isNaN(d.getTime()))return json({error:"تاريخ التواصل غير صالح"},400);contacted=d.toISOString()}
-  const rows=await sql`UPDATE aid_requests SET status=${status},rejection_reason=${status==="مرفوض"?reason:(reason||null)},contacted_at=${contacted},internal_notes=${notes||null} WHERE request_no=${no} RETURNING id,request_no,status,rejection_reason,contacted_at,internal_notes`;
+  const rows=await sql`UPDATE aid_requests SET status=${status},rejection_reason=${status==="مرفوض"?reason:(reason||null)},contacted_at=${contacted},internal_notes=${notes||null} WHERE request_no=${no} AND NOT EXISTS (SELECT 1 FROM request_archive x WHERE x.request_id=aid_requests.id) RETURNING id,request_no,status,rejection_reason,contacted_at,internal_notes`;
   if(!rows.length)return json({error:"لم يتم العثور على الطلب"},404);
   return json({success:true,request:rows[0],audit_logged:await auditSafely(sql,"تحديث إداري لحالة طلب مساعدة","aid_requests",rows[0].id,auth.email)});
  }
@@ -193,7 +198,7 @@ export default {
     if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
     const b=await bodyOf(req),no=String(b?.request_no||"").trim().toUpperCase(),phone=digits(String(b?.phone||"").trim()).replace(/[\s-]/g,"");
     if(!/^SAN-\d{4,10}$/.test(no)||!/^\+?\d{9,15}$/.test(phone))return json({error:"راجع رقم الطلب ورقم الهاتف."},400,origin);
-    const sql=db(env),rows=await sql`SELECT request_no,status,rejection_reason FROM aid_requests WHERE request_no=${no} AND phone=${phone} LIMIT 1`;
+    const sql=db(env),rows=await sql`SELECT a.request_no,a.status,a.rejection_reason FROM aid_requests a WHERE a.request_no=${no} AND a.phone=${phone} AND NOT EXISTS (SELECT 1 FROM request_archive x WHERE x.request_id=a.id) LIMIT 1`;
     if(!rows.length)return json({error:"لم نتمكن من مطابقة البيانات. راجع رقم الطلب والهاتف المسجل."},404,origin);
     const x=rows[0];return json({request_no:x.request_no,status:x.status,rejection_reason:x.status==="مرفوض"?x.rejection_reason:null},200,origin);
    }

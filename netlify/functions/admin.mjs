@@ -21,7 +21,7 @@ export default async req=>{
  const sql=neon(process.env.ADMIN_DATABASE_URL),url=new URL(req.url),resource=url.searchParams.get('resource')||'requests';
  if(!['GET','POST','PATCH','DELETE'].includes(req.method))return reply({error:'طريقة الطلب غير مدعومة'},405);
  if(resource==='requests'){
-  if(req.method==='GET'){const requests=await sql`SELECT request_no,full_name,phone,major,amount,description,status,rejection_reason,contacted_at,internal_notes,created_at FROM aid_requests ORDER BY id DESC`;return reply({requests})}
+  if(req.method==='GET'){const requests=await sql`SELECT a.request_no,a.full_name,a.phone,a.major,a.amount,a.description,a.status,a.rejection_reason,a.contacted_at,a.internal_notes,a.created_at FROM aid_requests a WHERE NOT EXISTS (SELECT 1 FROM request_archive x WHERE x.request_id=a.id) ORDER BY a.id DESC`;return reply({requests})}
   if(req.method!=='PATCH')return reply({error:'طريقة الطلب غير مدعومة'},405);
   const b=await bodyOf(req);if(!b)return reply({error:'بيانات التعديل غير صالحة'},400);
   const no=text(b.request_no,40),status=text(b.status,40),reason=typeof b.rejection_reason==='string'?b.rejection_reason.trim():'',notes=typeof b.internal_notes==='string'?b.internal_notes.trim():'';
