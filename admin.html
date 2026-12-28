@@ -151,7 +151,7 @@ async function load(quiet=false){
   if(!quiet)$('msg').textContent='جارٍ التحميل...';
   try{
     const r=await fetch(window.SANAD_API+'/api/admin',{headers:authHeaders()});
-    if(r.status===401){setToken('');$('msg').textContent='انتهت الجلسة؛ سجل الدخول من جديد.';load();return;}
+    if(r.status===401){setToken('');$('panel').hidden=true;const lb=$('login');if(lb)lb.hidden=false;$('auth').textContent='تسجيل الدخول';$('msg').textContent='انتهت الجلسة؛ سجل الدخول من جديد.';return;}
     const d=await r.json();if(!r.ok)throw new Error(d.error);
     all=d.requests;
     const counts={'كل الطلبات':all.length};
