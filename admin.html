@@ -15,13 +15,20 @@
 </style><script src="assets/config.js"></script></head><body>
 <nav><div class="wrap"><a class="brand" href="index.html"><img src="assets/sanad-mark.png" alt=""><span>سند</span></a><button class="btn" id="auth" type="button">تسجيل الدخول</button></div></nav>
 <main class="wrap"><h1>لوحة التحكم</h1><p id="msg" role="status">سجل الدخول لعرض الطلبات.</p>
+<section id="login" class="info-panel" style="max-width:520px;margin:18px 0">
+<form id="loginForm"><label for="pw" style="font-weight:700;display:block;margin-bottom:8px">كلمة مرور المسؤول</label>
+<input id="pw" name="pw" type="password" autocomplete="current-password" required style="font:inherit;width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:12px">
+<div class="save-row"><button class="btn" type="submit">دخول</button><span id="loginMsg" class="save-status" role="status"></span></div>
+</form></section>
 <section id="panel" hidden><div class="steps" id="stats"></div><div class="tabs" id="tabs"><button class="btn" data-tab="requests">طلبات المساعدة</button><button class="btn secondary" data-tab="campaigns">الحملات</button><button class="btn secondary" data-tab="donations">التبرعات</button><button class="btn secondary" data-tab="expenses">المصروفات</button></div>
 <div id="requestsView"><input id="q" type="search" placeholder="ابحث برقم الطلب أو الاسم أو الهاتف"><div id="list"></div></div>
 <div id="financeView" hidden><div id="financeStats" class="steps"></div><div id="financeForm" class="info-panel"></div><div id="financeList"></div></div></section></main>
-<script>var __authBtn=document.getElementById('auth');if(__authBtn){__authBtn.disabled=true;__authBtn.textContent='جارٍ تحميل خدمة الدخول…';}</script>
-<script src="https://identity.netlify.com/v1/netlify-identity-widget.js" onerror="window.__sanadIdentityLoadError=true"></script>
 <script>
-const id=window.netlifyIdentity,$=x=>document.getElementById(x);
+const $=x=>document.getElementById(x);
+const TOKEN_KEY='sanad_admin_token';
+const getToken=()=>{try{return sessionStorage.getItem(TOKEN_KEY)||''}catch{return ''}};
+const setToken=t=>{try{t?sessionStorage.setItem(TOKEN_KEY,t):sessionStorage.removeItem(TOKEN_KEY)}catch{}};
+const authHeaders=()=>({Authorization:'Bearer '+getToken()});
 let all=[];let activeStatus=null;
 const STATUSES=['جديد','قيد المراجعة','مقبول مبدئياً','بانتظار المستندات','مكتمل التحقق','مرفوض','تمت المساعدة'];
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
@@ -59,11 +66,11 @@ function draw(){
   if(!cards.length)$('list').append(el('p','لا توجد طلبات مطابقة.'));
 }
 async function saveRequest(requestNo,status,rejection,contacted,notes,button,feedback){
-  const user=id.currentUser();if(!user){feedback.textContent='انتهت الجلسة؛ سجل الدخول مجدداً.';return;}
+  if(!getToken()){feedback.textContent='انتهت الجلسة؛ سجل الدخول مجدداً.';load();return;}
   if(status.value==='مرفوض'&&!rejection.value.trim()){feedback.textContent='اكتب سبب الرفض أولاً.';rejection.focus();return;}
   button.disabled=true;feedback.textContent='جارٍ الحفظ...';
   try{
-    const r=await fetch(window.SANAD_API+'/api/admin',{method:'PATCH',headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},
+    const r=await fetch(window.SANAD_API+'/api/admin',{method:'PATCH',headers:{...authHeaders(),'Content-Type':'application/json'},
       body:JSON.stringify({request_no:requestNo,status:status.value,rejection_reason:rejection.value,contacted_at:contacted.value||null,internal_notes:notes.value})});
     const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحفظ');
     feedback.textContent=d.audit_logged===false?'تم حفظ التعديل، لكن تعذر تسجيله في سجل التدقيق. لا تكرر العملية.':'تم الحفظ وتسجيل الإجراء.';
@@ -72,8 +79,8 @@ async function saveRequest(requestNo,status,rejection,contacted,notes,button,fee
   finally{button.disabled=false;}
 }
 async function api(resource,method='GET',data=null){
- const user=id.currentUser();if(!user)throw new Error('سجل الدخول مجدداً.');
- const r=await fetch(window.SANAD_API+'/api/admin?resource='+encodeURIComponent(resource),{method,headers:{Authorization:'Bearer '+await user.jwt(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+ if(!getToken())throw new Error('سجل الدخول مجدداً.');
+ const r=await fetch(window.SANAD_API+'/api/admin?resource='+encodeURIComponent(resource),{method,headers:{...authHeaders(),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
  const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر تنفيذ العملية');return d;
 }
 let activeTab='requests',financeCache={campaigns:[],donations:[],expenses:[]},editing=null;
@@ -137,12 +144,14 @@ function switchTab(tab){
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
 async function load(quiet=false){
-  const user=id.currentUser();
-  $('auth').textContent=user?'تسجيل الخروج':'تسجيل الدخول';
-  if(!user){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return;}
+  const token=getToken();
+  $('auth').textContent=token?'تسجيل الخروج':'تسجيل الدخول';
+  const loginBox=$('login');if(loginBox)loginBox.hidden=!!token;
+  if(!token){all=[];$('list').replaceChildren();$('panel').hidden=true;$('msg').textContent='سجل الدخول لعرض الطلبات.';return;}
   if(!quiet)$('msg').textContent='جارٍ التحميل...';
   try{
-    const r=await fetch(window.SANAD_API+'/api/admin',{headers:{Authorization:'Bearer '+await user.jwt()}});
+    const r=await fetch(window.SANAD_API+'/api/admin',{headers:authHeaders()});
+    if(r.status===401){setToken('');$('msg').textContent='انتهت الجلسة؛ سجل الدخول من جديد.';load();return;}
     const d=await r.json();if(!r.ok)throw new Error(d.error);
     all=d.requests;
     const counts={'كل الطلبات':all.length};
@@ -153,19 +162,18 @@ async function load(quiet=false){
 }
 
 $('q').addEventListener('input',draw);
-const authBtn=$('auth'),msgEl=$('msg');
-function identityUnavailable(detail){
- if(authBtn){authBtn.disabled=true;authBtn.textContent='الدخول غير متاح';}
- if(msgEl){msgEl.textContent='تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصالك بالإنترنت ثم أعد تحميل الصفحة، ولو استمرت المشكلة أبلغ مسؤول سند.';msgEl.setAttribute('role','alert');}
- console.error('identity unavailable:',detail||'widget not loaded');
-}
-if(!id||typeof id.init!=='function'){identityUnavailable(window.__sanadIdentityLoadError?'script error':'widget missing');}
-else{
+const authBtn=$('auth'),loginForm=$('loginForm'),loginMsg=$('loginMsg'),pw=$('pw');
+if(authBtn)authBtn.addEventListener('click',()=>{if(getToken()){setToken('');pw.value='';load();}else{pw.focus();}});
+if(loginForm)loginForm.addEventListener('submit',async e=>{
+ e.preventDefault();
+ const btn=loginForm.querySelector('button');btn.disabled=true;loginMsg.textContent='جارٍ التحقق...';
  try{
-  authBtn.disabled=false;authBtn.textContent='تسجيل الدخول';
-  authBtn.addEventListener('click',()=>id.currentUser()?id.logout():id.open('login'));
-  id.on('init',load);id.on('login',()=>{id.close();load();});id.on('logout',load);
-  id.init({locale:'en',APIUrl:window.SANAD_IDENTITY_API});
- }catch(e){identityUnavailable(e&&e.message);}
-}
+  const r=await fetch(window.SANAD_API+'/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw.value})});
+  let d=null;try{d=await r.json()}catch{}
+  if(!r.ok)throw new Error(d&&d.error?d.error:'تعذر تسجيل الدخول');
+  setToken(d.token);pw.value='';loginMsg.textContent='';await load();
+ }catch(err){loginMsg.textContent=err.message||'تعذر تسجيل الدخول';}
+ finally{btn.disabled=false;}
+});
+load();
 </script></body></html>

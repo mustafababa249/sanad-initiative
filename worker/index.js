@@ -13,6 +13,44 @@ const amount=v=>{const n=Number(digits(txt(String(v??""),30)).replace(/[,٬\s]/g
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+"T00:00:00Z"))?v:null;
 const bodyOf=async r=>{try{return await r.json()}catch{return null}};
 const db=env=>neon(env.ADMIN_DATABASE_URL||env.DATABASE_URL);
+const enc=new TextEncoder();
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const b64uDec=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
+async function hmacB64(secret,msg){
+ const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return b64u(await crypto.subtle.sign("HMAC",key,enc.encode(msg)));
+}
+function sameString(a,b){
+ if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;
+ let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);
+ return diff===0;
+}
+async function verifyPassword(password,stored){
+ const parts=String(stored||"").split("$");
+ if(parts.length!==4||parts[0]!=="pbkdf2")return false;
+ const iterations=Number(parts[1]);
+ if(!Number.isInteger(iterations)||iterations<10000)return false;
+ const salt=b64uDec(parts[2]),expected=b64uDec(parts[3]);
+ const key=await crypto.subtle.importKey("raw",enc.encode(String(password)),"PBKDF2",false,["deriveBits"]);
+ const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations,hash:"SHA-256"},key,expected.length*8));
+ if(bits.length!==expected.length)return false;
+ let diff=0;for(let i=0;i<bits.length;i++)diff|=bits[i]^expected[i];
+ return diff===0;
+}
+async function signToken(secret,email,ttlSec){
+ const exp=Math.floor(Date.now()/1000)+ttlSec;
+ const body="v1."+exp+"."+b64u(enc.encode(email));
+ return body+"."+await hmacB64(secret,body);
+}
+async function verifyToken(secret,token){
+ const parts=String(token||"").split(".");
+ if(parts.length!==4||parts[0]!=="v1")return null;
+ const exp=Number(parts[1]);
+ if(!Number.isFinite(exp)||exp<Math.floor(Date.now()/1000))return null;
+ const expected=await hmacB64(secret,"v1."+parts[1]+"."+parts[2]);
+ if(!sameString(expected,parts[3]))return null;
+ try{return {email:new TextDecoder().decode(b64uDec(parts[2])),exp}}catch{return null}
+}
 const LOCAL_HITS=new Map();
 function localLimit(key,limit,windowSec){
  try{
@@ -23,26 +61,25 @@ function localLimit(key,limit,windowSec){
   return n<=limit;
  }catch{return true}
 }
-async function rateLimit(env,req,limiter,limit,windowSec){
+async function rateLimit(env,req,limiter,limit,windowSec,failClosed=false){
  const ip=req.headers.get("CF-Connecting-IP")||"0.0.0.0";
  if(!localLimit(limiter+":"+ip,limit,windowSec))return {ok:false};
  try{
   const l=env[limiter];
-  if(!l||typeof l.limit!=="function")return {ok:true};
+  if(!l||typeof l.limit!=="function")return failClosed?{ok:false}:{ok:true};
   const {success}=await l.limit({key:ip});
   return {ok:success!==false};
- }catch(e){console.error("rate limit:",e.name);return {ok:true}}
+ }catch(e){console.error("rate limit:",e.name);return failClosed?{ok:false}:{ok:true}}
 }
 async function authorize(req,env){
- const token=req.headers.get("Authorization");
- if(!token||!env.IDENTITY_URL)return {error:json({error:"سجل الدخول أولاً"},401)};
- let response;
- try{response=await fetch(env.IDENTITY_URL.replace(/\/$/,"")+"/user",{headers:{Authorization:token}})}
- catch{return {error:json({error:"تعذر التحقق من جلسة المدير"},502)}}
- if(!response.ok)return {error:json({error:"انتهت الجلسة، سجل الدخول من جديد"},401)};
- const user=await response.json(),email=String(user.email||"").toLowerCase();
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+ if(!token)return {error:json({error:"سجل الدخول أولاً"},401)};
+ if(!env.SESSION_SECRET)return {error:json({error:"خدمة الدخول غير مهيأة"},503)};
+ const session=await verifyToken(env.SESSION_SECRET,token);
+ if(!session)return {error:json({error:"انتهت الجلسة، سجل الدخول من جديد"},401)};
+ const email=String(session.email||"").toLowerCase();
  const allowed=(env.ADMIN_EMAILS||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
- if(!email||!allowed.includes(email))return {error:json({error:"ليست لديك صلاحية"},403)};
+ if(allowed.length&&!allowed.includes(email))return {error:json({error:"ليست لديك صلاحية"},403)};
  return {email};
 }
 async function auditSafely(sql,action,table,id=null,email=null){
@@ -147,6 +184,20 @@ export default {
     const sql=db(env),rows=await sql`SELECT COALESCE((SELECT SUM(amount) FROM donations WHERE confirmed_at IS NOT NULL),0)::numeric AS donations,COALESCE((SELECT SUM(amount) FROM expenses WHERE confirmed_at IS NOT NULL),0)::numeric AS expenses,(SELECT COUNT(*) FROM aid_requests WHERE status='تمت المساعدة')::integer AS completed_cases,(SELECT MAX(t) FROM (SELECT MAX(confirmed_at) AS t FROM donations UNION ALL SELECT MAX(confirmed_at) AS t FROM expenses) activity) AS updated_at`;
     const x=rows[0],donations=Number(x.donations||0),expenses=Number(x.expenses||0);
     return json({donations,expenses,balance:donations-expenses,completed_cases:Number(x.completed_cases||0),updated_at:x.updated_at||null,currency:"جنيه سوداني"},200,origin);
+   }
+   if(path==="/api/admin/login"){
+    if(req.method!=="POST")return json({error:"طريقة الطلب غير مدعومة"},405,origin);
+    const rl=await rateLimit(env,req,"RATE_LIMIT_LOGIN",5,60,true);
+    if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
+    if(!env.ADMIN_PASSWORD_HASH||!env.SESSION_SECRET)return json({error:"خدمة الدخول غير مهيأة على الخادم"},503,origin);
+    const b=await bodyOf(req),password=typeof b?.password==="string"?b.password:"";
+    if(!password)return json({error:"اكتب كلمة المرور"},400,origin);
+    let ok=false;
+    try{ok=await verifyPassword(password,env.ADMIN_PASSWORD_HASH)}catch(e){console.error("login hash:",e.name)}
+    if(!ok)return json({error:"كلمة المرور غير صحيحة"},401,origin);
+    const email=String(env.ADMIN_EMAILS||"").split(",")[0].trim();
+    const token=await signToken(env.SESSION_SECRET,email,12*3600);
+    return json({token,expires_in:12*3600,email},200,origin);
    }
    if(path==="/api/admin")return await admin(req,env,url);
    return json({error:"المسار غير موجود"},404,origin);
