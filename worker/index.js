@@ -146,7 +146,7 @@ export default {
   const url=new URL(req.url),path=url.pathname;
   if(path==="/api/health"){
    if(req.method!=="GET"&&req.method!=="HEAD")return json({error:"طريقة الطلب غير مدعومة"},405,"*");
-   const required=["DATABASE_URL","ADMIN_EMAILS","IDENTITY_URL"];
+   const required=["DATABASE_URL","ADMIN_EMAILS","SESSION_SECRET","ADMIN_PASSWORD_HASH"];
    const missing=required.filter(k=>!env[k]).length;
    let database="unavailable";
    if(env.ADMIN_DATABASE_URL||env.DATABASE_URL){try{const sql=db(env);await sql`SELECT 1`;database="ok"}catch(e){console.error("health db:",e.code||e.name);database="error"}}
