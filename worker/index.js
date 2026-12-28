@@ -13,11 +13,22 @@ const amount=v=>{const n=Number(digits(txt(String(v??""),30)).replace(/[,٬\s]/g
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+"T00:00:00Z"))?v:null;
 const bodyOf=async r=>{try{return await r.json()}catch{return null}};
 const db=env=>neon(env.ADMIN_DATABASE_URL||env.DATABASE_URL);
-async function rateLimit(env,req,limiter){
+const LOCAL_HITS=new Map();
+function localLimit(key,limit,windowSec){
+ try{
+  if(LOCAL_HITS.size>5000)LOCAL_HITS.clear();
+  const bucket=Math.floor(Date.now()/(windowSec*1000)),k=key+":"+bucket;
+  const n=(LOCAL_HITS.get(k)||0)+1;
+  LOCAL_HITS.set(k,n);
+  return n<=limit;
+ }catch{return true}
+}
+async function rateLimit(env,req,limiter,limit,windowSec){
+ const ip=req.headers.get("CF-Connecting-IP")||"0.0.0.0";
+ if(!localLimit(limiter+":"+ip,limit,windowSec))return {ok:false};
  try{
   const l=env[limiter];
   if(!l||typeof l.limit!=="function")return {ok:true};
-  const ip=req.headers.get("CF-Connecting-IP")||"0.0.0.0";
   const {success}=await l.limit({key:ip});
   return {ok:success!==false};
  }catch(e){console.error("rate limit:",e.name);return {ok:true}}
@@ -110,7 +121,7 @@ export default {
   try{
    if(path==="/api/apply"){
     if(req.method!=="POST")return json({error:"طريقة غير مسموحة"},405,origin);
-    const rl=await rateLimit(env,req,"RATE_LIMIT_APPLY");
+    const rl=await rateLimit(env,req,"RATE_LIMIT_APPLY",5,60);
     if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
     const b=await bodyOf(req);if(!b||b.website)return json({error:"بيانات غير صالحة"},400,origin);
     const name=txt(b.full_name,100),phone=digits(txt(b.phone,30)).replace(/[\s-]/g,""),major=txt(b.major,80),value=amount(b.amount),description=txt(b.description,1000)||null;
@@ -123,7 +134,7 @@ export default {
    }
    if(path==="/api/track"){
     if(req.method!=="POST")return json({error:"طريقة الطلب غير مدعومة"},405,origin);
-    const rl=await rateLimit(env,req,"RATE_LIMIT_TRACK");
+    const rl=await rateLimit(env,req,"RATE_LIMIT_TRACK",10,60);
     if(!rl.ok)return json({error:"محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى."},429,origin,{"Retry-After":"60"});
     const b=await bodyOf(req),no=String(b?.request_no||"").trim().toUpperCase(),phone=digits(String(b?.phone||"").trim()).replace(/[\s-]/g,"");
     if(!/^SAN-\d{4,10}$/.test(no)||!/^\+?\d{9,15}$/.test(phone))return json({error:"راجع رقم الطلب ورقم الهاتف."},400,origin);
